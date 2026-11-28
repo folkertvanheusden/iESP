@@ -1,8 +1,8 @@
 width = 72.8 + 10 /* width margin */;
 depth = 21;
 height = 30;
-inner_margin = 0.1;
-walls_thick = 5;
+inner_margin = 0.75;
+walls_thick = 2.5;
 lid_thick = walls_thick;
 led_dia = 10;
 display_width = 40;
@@ -14,6 +14,12 @@ difference() {
     // inner
 	translate([walls_thick + inner_margin, walls_thick + inner_margin, walls_thick + inner_margin])
 		cube([ width, depth, height + 100]);
+
+    translate([20, 1, 20])
+    rotate([90, 0, 0])
+    linear_extrude(height = 5)
+        text("iESP", size = 10, font = "Liberation Sans", valign = "center");
+
     // Ethernet connector
     translate([-1, depth / 2 - walls_thick / 2, walls_thick]) cube([50, ethernet_depth, ethernet_height]);
 }
