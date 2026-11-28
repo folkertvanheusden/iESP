@@ -26,7 +26,7 @@ bool com_arduino::begin()
 	server = new qn::EthernetServer(port);
 #else
 	Serial.println(F("Set hostname"));
-	WiFi.hostname("iPICO");
+	WiFi.hostname("iESP");
 
 	Serial.println(F("Start WiFi"));
 	WiFi.mode(WIFI_STA);
