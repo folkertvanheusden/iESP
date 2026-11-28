@@ -319,7 +319,7 @@ bool load_configuration() {
 		spi_speed = cfg["spi-speed"].as<int>();
 
 	if (cfg.containsKey("disk-name"))
-		disk_name = cfg["disk-name"].as<int>();
+		disk_name = cfg["disk-name"].as<std::string>();
 
 	data_file.close();
 

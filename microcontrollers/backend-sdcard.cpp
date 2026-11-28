@@ -40,11 +40,9 @@ bool backend_sdcard::begin()
 #else
 	DOLOG(logging::ll_info, "backend_sdcard::begin", "-", "SD-card FAT/FAT32 mode");
 #endif
-	for(int i=0; i<3; i++) {
-		if (reinit(i)) {
-			DOLOG(logging::ll_info, "backend_sdcard::begin", "-", "Card serial: %s", get_serial().c_str());
-			return true;
-		}
+	if (reinit(false)) {
+		DOLOG(logging::ll_info, "backend_sdcard::begin", "-", "Card serial: %s", get_serial().c_str());
+		return true;
 	}
 
 	DOLOG(logging::ll_info, "backend_sdcard::begin", "-", "SD-card init failed");
@@ -92,7 +90,11 @@ bool backend_sdcard::reinit(const bool close_first)
 				DOLOG(logging::ll_info, "backend_sdcard::reinit", "-", "Accessing SD card at %d MHz", sp);
 				break;
 			}
+			sd.errorPrint(&Serial);
+			delay(50);
 		}
+		if (ok == false && sd.begin(pin_SD_CS))
+			ok = true;
 	}
 
 	if (ok == false) {
