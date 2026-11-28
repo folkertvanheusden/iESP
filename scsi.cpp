@@ -821,15 +821,14 @@ scsi_response scsi::unmap(io_stats_t *const is, const std::string & identifier, 
 		uint32_t transfer_length = get_uint32_t(&pd[i + 8]);
 
 		auto vr = validate_request(lba, transfer_length, nullptr);
-		if (vr.has_value() || transfer_length > MAX_UNMAP_BLOCKS) {
-			if (vr.has_value()) {
-				DOLOG(logging::ll_error, "scsi::unmap", identifier,"UNMAP parameters invalid");
-				response.sense_data = vr.value();
-			}
-			else {
-				DOLOG(logging::ll_error, "scsi::unmap", identifier,"UNMAP parameters out of range");
-				response.sense_data = error_out_of_range();
-			}
+		if (vr.has_value()) {
+			DOLOG(logging::ll_error, "scsi::unmap", identifier,"UNMAP parameters invalid");
+			response.sense_data = vr.value();
+			rc = rw_fail_general;
+		}
+		else if (transfer_length > MAX_UNMAP_BLOCKS) {
+			DOLOG(logging::ll_error, "scsi::unmap", identifier,"UNMAP parameters out of range");
+			response.sense_data = error_out_of_range();
 			rc = rw_fail_general;
 		}
 		else if (transfer_length > 0) {  // 0 is not an error but the backend may not handle it well
