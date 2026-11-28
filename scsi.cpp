@@ -953,7 +953,7 @@ scsi_response scsi::write_same(io_stats_t *const is, const std::string & identif
 		if (transfer_length == expected_size)
 			response.type = ir_r2t;  // allow R2T packets to come in
 		else {
-			// TODO: error of transfer_length != 0?
+			// TODO: error if transfer_length != 0?
 			response.type = ir_empty_sense;
 			DOLOG(logging::ll_error, "scsi::write_same", identifier, "WRITE_SAME with 0 transfer_length");
 		}

@@ -17,8 +17,8 @@ backend::~backend()
 
 void backend::get_and_reset_stats(backend_stats_t *const target)
 {
-	memcpy(target, &bs, sizeof bs);
-	memset(&bs, 0x00, sizeof bs);
+	memcpy(target, &bs,  sizeof bs);
+	memset(&bs,    0x00, sizeof bs);
 }
 
 std::pair<uint64_t, uint32_t> backend::get_idle_state()
