@@ -35,6 +35,11 @@ backend_sdcard::backend_sdcard(const int led_read, const int led_write, const in
 
 bool backend_sdcard::begin()
 {
+#if defined(EXFAT)
+	DOLOG(logging::ll_info, "backend_sdcard::begin", "-", "SD-card EXFAT mode");
+#else
+	DOLOG(logging::ll_info, "backend_sdcard::begin", "-", "SD-card FAT/FAT32 mode");
+#endif
 	for(int i=0; i<3; i++) {
 		if (reinit(i)) {
 			DOLOG(logging::ll_info, "backend_sdcard::begin", "-", "Card serial: %s", get_serial().c_str());

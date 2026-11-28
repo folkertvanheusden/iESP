@@ -12,8 +12,13 @@
 class backend_sdcard : public backend
 {
 private:
-	mutable SdFs sd;
-	FsFile       file;
+#if defined(EXFAT)
+	mutable SdExFat sd;
+	ExFile          file;
+#else
+        mutable SdFs sd;
+        FsFile       file;
+#endif
 	uint64_t     card_size   { 0  };
 	const int    led_read    { -1 };
 	const int    led_write   { -1 };
