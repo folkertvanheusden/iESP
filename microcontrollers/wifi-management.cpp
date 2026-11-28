@@ -20,10 +20,6 @@ void WiFiEventHandler(WiFiEvent_t event)
 	std::string msg = "WiFi event: ";
 
 	switch(event) {
-		case WIFI_REASON_NOT_AUTHED:
-			msg += "WIFI_REASON_NOT_AUTHED"; break;
-		case WIFI_REASON_NOT_ASSOCED:
-			msg += "WIFI_REASON_NOT_ASSOCED"; break;
 		case WIFI_REASON_ASSOC_LEAVE:
 			msg += "WIFI_REASON_ASSOC_LEAVE"; break;
 		case WIFI_REASON_ASSOC_NOT_AUTHED:
