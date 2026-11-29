@@ -1,5 +1,7 @@
 - different iscsi blocksize from physical blocksize to help throughput
 
+- timeouten van sessies: stuur NOP
+
 - uC: static ip-address
 
 - cache stats
