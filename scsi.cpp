@@ -814,9 +814,24 @@ scsi_response scsi::unmap(io_stats_t *const is, const std::string & identifier, 
 
 	DOLOG(logging::ll_debug, "scsi::unmap", identifier, "UNMAP");
 
+	if (data.second < 8) {
+		DOLOG(logging::ll_warning, "scsi::unmap", identifier, "data not enough bytes");
+		response.sense_data = error_invalid_field();
+		return response;
+	}
+
+	uint32_t unmap_data_size = (CDB[7] << 16) | CDB[8];
+	uint32_t work_size       = std::min(unmap_data_size, uint32_t(data.second - 8));
+
+	if (work_size & 15) {
+		DOLOG(logging::ll_warning, "scsi::unmap", identifier, "data not multiple of 8 in size");
+		response.sense_data = error_invalid_field();
+		return response;
+	}
+
 	const uint8_t *const pd = data.first;
-	scsi_rw_result rc = rw_ok;
-	for(size_t i=8; i<data.second; i+= 16) {
+	scsi_rw_result       rc = rw_ok;
+	for(size_t i=8; i + 16 <= 8 + work_size; i += 16) {
 		uint64_t lba             = get_uint64_t(&pd[i]);
 		uint32_t transfer_length = get_uint32_t(&pd[i + 8]);
 
