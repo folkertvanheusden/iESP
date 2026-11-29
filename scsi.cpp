@@ -383,6 +383,7 @@ scsi_response scsi::get_lba_status(const std::string & identifier, const uint64_
 	else {
 		DOLOG(logging::ll_warning, "scsi::get_lba_status", identifier, "GET LBA STATUS service action %02xh not implemented", service_action);
 		response.sense_data = error_not_implemented();
+		response.type       = ir_empty_sense;
 	}
 
 	return response;
