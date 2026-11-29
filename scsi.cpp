@@ -686,8 +686,10 @@ scsi_response scsi::report_supported_operation_codes(const std::string & identif
 		DOLOG(logging::ll_warning, "scsi::report_supported_operation_codes", identifier, "0xa3 service action %02x not implemented", service_action);
 	}
 
-	if (!ok)
+	if (!ok) {
 		response.sense_data = error_not_implemented();
+		response.type       = ir_empty_sense;
+	}
 
 	return response;
 }
@@ -786,6 +788,7 @@ scsi_response scsi::reserve(const std::string & identifier, const uint64_t lun, 
 	}
 #else
 	response.sense_data = error_not_implemented();
+	response.type       = ir_empty_sense;
 #endif
 
 	return response;
@@ -804,6 +807,7 @@ scsi_response scsi::release(const std::string & identifier, const uint64_t lun, 
 		response.sense_data = error_reservation_conflict();
 #else
 	response.sense_data = error_not_implemented();
+	response.type       = ir_empty_sense;
 #endif
 
 	return response;
