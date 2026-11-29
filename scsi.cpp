@@ -896,8 +896,6 @@ scsi_response scsi::write_same(io_stats_t *const is, const std::string & identif
 	response.r2t.is_write_same       = true;
 	response.amount_of_data_expected = transfer_length * backend_block_size;
 
-	size_t expected_size = backend_block_size;
-
 	auto vr = validate_request(lba, transfer_length, CDB);
 	if (vr.has_value()) {
 		DOLOG(logging::ll_error, "scsi::write_same", identifier, "WRITE_SAME parameters invalid");
@@ -959,18 +957,19 @@ scsi_response scsi::write_same(io_stats_t *const is, const std::string & identif
 
 		if (ok) {
 			response.type = ir_empty_sense;
-			DOLOG(logging::ll_debug, "scsi::write_same", identifier, "received_size == expected_size");
+			DOLOG(logging::ll_debug, "scsi::write_same", identifier, "received_size == expected size (1 block)");
 		}
 	}
 	else {
 		DOLOG(logging::ll_debug, "scsi::write_same", identifier, "WRITE_SAME without data");
 
-		if (transfer_length == expected_size)
+		// should be 1 block
+		if (transfer_length == backend_block_size)
 			response.type = ir_r2t;  // allow R2T packets to come in
 		else {
-			// TODO: error if transfer_length != 0?
 			response.type = ir_empty_sense;
-			DOLOG(logging::ll_error, "scsi::write_same", identifier, "WRITE_SAME with 0 transfer_length");
+			DOLOG(logging::ll_error, "scsi::write_same", identifier, "WRITE_SAME with invalid transfer_length (%u versus %u)",
+					transfer_length, backend_block_size);
 		}
 	}
 
