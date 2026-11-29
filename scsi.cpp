@@ -1028,6 +1028,7 @@ std::optional<scsi_response> scsi::send(io_stats_t *const is, const uint64_t lun
 	else {
 		DOLOG(logging::ll_warning, "scsi::send", lun_identifier, "opcode %02xh not implemented", opcode);
 		response.sense_data = error_not_implemented();
+		response.type       = ir_empty_sense;
 	}
 
 	DOLOG(logging::ll_debug, "scsi::send", lun_identifier, "returning %zu bytes of sense data", response.sense_data.size());
