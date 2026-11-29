@@ -1150,6 +1150,7 @@ bool iscsi_pdu_text_reply::set(const iscsi_pdu_text_request & reply_to, scsi *co
 		set_header = false;
 		auto reject_pdu = generate_reject_pdu(reply_to, 0x04);
 		if (reject_pdu.has_value()) {
+			static_assert(sizeof(__text_reply__) == 48);
 			memcpy(text_reply, reject_pdu.value().data, sizeof(__text_reply__));
 			text_reply_reply_data.second = 48;
 			text_reply_reply_data.first  = new uint8_t[text_reply_reply_data.second]();
@@ -1360,7 +1361,7 @@ std::optional<blob_t> generate_reject_pdu(const iscsi_pdu_bhs & about, const std
 		uint32_t reserved5 : 32;
 
 		uint8_t  problem_pdu[48];
-	};
+	}  __attribute__((packed));
 
 	static_assert(sizeof(__reject__) == 48 * 2);
 

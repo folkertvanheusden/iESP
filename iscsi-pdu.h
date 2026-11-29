@@ -647,7 +647,7 @@ public:
 		uint8_t  filler3[12];
 	} __attribute__((packed));
 
-	__text_reply__ *text_reply __attribute__((packed)) =  { reinterpret_cast<__text_reply__ *>(pdu_bytes) };
+	__text_reply__ *text_reply __attribute__((packed)) = { reinterpret_cast<__text_reply__ *>(pdu_bytes) };
 
 	std::pair<uint8_t *, size_t> text_reply_reply_data { nullptr, 0 };
 
