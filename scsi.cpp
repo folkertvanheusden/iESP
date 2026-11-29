@@ -96,7 +96,7 @@ scsi_response scsi::mode_sense(const std::string & identifier, const uint64_t lu
 
 	if (locking_status() == l_locked_other) {
 		DOLOG(logging::ll_error, method, identifier, "MODE SENSE %d failed due to reservations", method_nr);
-		response.sense_data = error_reservation_conflict_1();
+		response.sense_data = error_reservation_conflict();
 	}
 	else {
 		DOLOG(logging::ll_debug, method, identifier, "MODE SENSE %d", method_nr);
@@ -499,7 +499,7 @@ scsi_response scsi::write_verify(io_stats_t *const is, const std::string & ident
 			}
 			else if (rc == rw_fail_locked) {
 				DOLOG(logging::ll_error, "scsi::write_verify", identifier, "WRITE_xx, failed i/o due to reservations");
-				response.sense_data = error_reservation_conflict_1();
+				response.sense_data = error_reservation_conflict();
 			}
 		}
 
@@ -724,7 +724,7 @@ scsi_response scsi::compare_and_write(io_stats_t *const is, const std::string & 
 		if (result == scsi_rw_result::rw_ok)
 			response.type = ir_empty_sense;
 		else if (result == scsi_rw_result::rw_fail_locked)
-			response.sense_data = error_reservation_conflict_1();
+			response.sense_data = error_reservation_conflict();
 		else if (result == scsi_rw_result::rw_fail_mismatch)
 			response.sense_data = error_miscompare();
 		else if (result == scsi_rw_result::rw_fail_rw)
@@ -781,7 +781,7 @@ scsi_response scsi::reserve(const std::string & identifier, const uint64_t lun, 
 		response.type = ir_empty_sense;
 	else {
 		DOLOG(logging::ll_error, "scsi::reserve", identifier, "RESERVE 6 failed");
-		response.sense_data = error_reservation_conflict_1();
+		response.sense_data = error_reservation_conflict();
 	}
 #else
 	response.sense_data = error_not_implemented();
@@ -800,7 +800,7 @@ scsi_response scsi::release(const std::string & identifier, const uint64_t lun, 
 	if (unlock_device() == true)
 		response.type       = ir_empty_sense;
 	else
-		response.sense_data = error_reservation_conflict_1();
+		response.sense_data = error_reservation_conflict();
 #else
 	response.sense_data = error_not_implemented();
 #endif
@@ -863,7 +863,7 @@ scsi_response scsi::unmap(io_stats_t *const is, const std::string & identifier, 
 		// error already set
 	}
 	else if (rc == rw_fail_locked)
-		response.sense_data = error_reservation_conflict_1();
+		response.sense_data = error_reservation_conflict();
 	else {
 		response.sense_data = error_write_error();
 	}
@@ -950,7 +950,7 @@ scsi_response scsi::write_same(io_stats_t *const is, const std::string & identif
 			}
 			else if (rc == rw_fail_locked) {
 				DOLOG(logging::ll_error, "scsi::write_same", identifier, "WRITE_SAME, failed due to reservations");
-				response.sense_data = error_reservation_conflict_1();
+				response.sense_data = error_reservation_conflict();
 				ok = false;
 			}
 		}
@@ -1284,7 +1284,7 @@ scsi::scsi_lock_status scsi::locking_status()
 #endif
 }
 
-std::vector<uint8_t> scsi::error_reservation_conflict_1() const  // TODO naming
+std::vector<uint8_t> scsi::error_unit_attention_bus_reset() const
 {
 	// https://www.stix.id.au/wiki/SCSI_Sense_Data
 	// sense key 0x06, asc 0x29, ascq 0x00; bus reset
@@ -1293,7 +1293,7 @@ std::vector<uint8_t> scsi::error_reservation_conflict_1() const  // TODO naming
 	//                    ^^^^                                                        ^^^^  ^^^^
 }
 
-std::vector<uint8_t> scsi::error_reservation_conflict_2() const  // TODO naming
+std::vector<uint8_t> scsi::error_reservation_conflict() const  // TODO naming
 {
         // sense key 0x05, asc 0x2c, ascq 0x09; 'illegal request':: 'PREVIOUS RESERVATION CONFLICT STATUS'
         return  { 0x70, 0x00, 0x05, 0x00, 0x00, 0x00, 0x00, 0x0a, 0x00, 0x00, 0x00, 0x00, 0x2c, 0x09, 0x00, 0x00, 0x00, 0x00 };
