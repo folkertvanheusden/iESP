@@ -621,7 +621,7 @@ std::optional<iscsi_response_set> iscsi_pdu_scsi_cmd::get_response(scsi *const s
 
 			std::optional<uint8_t> iscsi_status;
 			auto & sense_data = scsi_reply.value().sense_data;
-			if (sense_data == sd->error_reservation_conflict_1())
+			if (sense_data == sd->error_reservation_conflict())
 				iscsi_status = 0x18;  // RESERVATION CONFLICT
 
 			if (temp->set(*this, sense_data, { }, iscsi_status) == false) {

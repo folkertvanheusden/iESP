@@ -148,8 +148,8 @@ public:
 
 	std::optional<scsi_response> send(io_stats_t *const is, const uint64_t lun, const uint8_t *const CDB, const size_t size, std::pair<uint8_t *, size_t> data);
 
-	std::vector<uint8_t> error_reservation_conflict_1()  const;
-	std::vector<uint8_t> error_reservation_conflict_2()  const;
+	std::vector<uint8_t> error_unit_attention_bus_reset()const;
+	std::vector<uint8_t> error_reservation_conflict()    const;
 	std::vector<uint8_t> error_not_implemented()         const;
 	std::vector<uint8_t> error_read_error()              const;
 	std::vector<uint8_t> error_write_error()             const;
