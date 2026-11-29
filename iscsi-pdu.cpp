@@ -1105,20 +1105,35 @@ bool iscsi_pdu_text_reply::set(const iscsi_pdu_text_request & reply_to, scsi *co
 	if (data.has_value() == false)
 		return false;
 	auto kvs_in = data_to_text_array(data.value().first, data.value().second);
-	bool send_targets = false;
+	enum { OK, INVALID_KEY, INVALID_VALUE, NOT_SET } send_targets = NOT_SET;
+	std::string invalid_key;
 
 	for(const auto & kv: kvs_in) {
 		auto parts = split(kv, "=");
-		if (parts.size() < 2)
+		if (parts.size() < 2) {
+			send_targets = INVALID_VALUE;  // value missing = protocol error
 			return false;
+		}
 
-		if (parts[0] == "SendTargets" && parts[1] == "All")
-			send_targets = true;
+		if (parts[0] == "SendTargets") {
+			if (parts[1] == "All") {
+				send_targets = OK;
+				break;
+			}
+
+			DOLOG(logging::ll_error, "iscsi_pdu_text_reply::set", ses->get_endpoint_name(), "SendTargets has unknown key (%s)", parts[1].c_str());
+			send_targets = INVALID_VALUE;
+		}
+		else {
+			send_targets = INVALID_KEY;
+			invalid_key = parts[0];
+		}
 
 		DOLOG(logging::ll_debug, "iscsi_pdu_text_reply::set", ses->get_endpoint_name(), "text request, responding to: %s", kv.c_str());
 	}
 
-	if (send_targets) {
+	bool set_header { true };
+	if (send_targets == OK) {
 		const std::vector<std::string> kvs {
 			"TargetName=" + ses->get_target_name(),
 			"TargetAddress=" + ses->get_local_address() + ",1",
@@ -1126,10 +1141,38 @@ bool iscsi_pdu_text_reply::set(const iscsi_pdu_text_request & reply_to, scsi *co
 		auto temp = text_array_to_data(kvs);
 		text_reply_reply_data.first  = temp.first;
 		text_reply_reply_data.second = temp.second;
+
+		*text_reply = { };
+		set_bits(&text_reply->b1, 0, 6, o_text_resp);  // opcode, 0x24
+	}
+	else if (send_targets == INVALID_VALUE) {
+		DOLOG(logging::ll_info, "iscsi_pdu_text_reply::set", ses->get_endpoint_name(), "text request, sending REJECT/PROTOCOL_ERROR");
+		set_header = false;
+		auto reject_pdu = generate_reject_pdu(reply_to, 0x04);
+		if (reject_pdu.has_value()) {
+			memcpy(text_reply, reject_pdu.value().data, sizeof(__text_reply__));
+			text_reply_reply_data.second = 48;
+			text_reply_reply_data.first  = new uint8_t[text_reply_reply_data.second]();
+			memcpy(text_reply_reply_data.first, &reject_pdu.value().data[48], text_reply_reply_data.second);
+			delete [] reject_pdu.value().data;
+		}
+	}
+	else if (send_targets == INVALID_KEY) {
+		const std::vector<std::string> kvs {
+			invalid_key + "=NotUnderstood"
+		};
+		auto temp = text_array_to_data(kvs);
+		text_reply_reply_data.first  = temp.first;
+		text_reply_reply_data.second = temp.second;
+		DOLOG(logging::ll_info, "iscsi_pdu_text_reply::set", ses->get_endpoint_name(), "text request, sending \"%s\"", kvs[0].c_str());
+
+		*text_reply = { };
+		set_bits(&text_reply->b1, 0, 6, o_text_resp);  // opcode, 0x24
+	}
+	else {
+		DOLOG(logging::ll_error, "iscsi_pdu_text_reply::set", ses->get_endpoint_name(), "internal error: unexpected case");
 	}
 
-	*text_reply = { };
-	set_bits(&text_reply->b1, 0, 6, o_text_resp);  // opcode, 0x24
 	set_bits(&text_reply->b2, 7, 1, true);  // F
 	text_reply->ahslen     = 0;
 	text_reply->datalenH   = text_reply_reply_data.second >> 16;
@@ -1319,7 +1362,7 @@ std::optional<blob_t> generate_reject_pdu(const iscsi_pdu_bhs & about, const std
 		uint8_t  problem_pdu[48];
 	};
 
-	assert(sizeof(__reject__) == 48 * 2);
+	static_assert(sizeof(__reject__) == 48 * 2);
 
 	auto raw = about.get();
 	if (raw.empty()) {
@@ -1340,6 +1383,7 @@ std::optional<blob_t> generate_reject_pdu(const iscsi_pdu_bhs & about, const std
 		reject->reason = 0x09;  // (invalid PDU field)
 
 	size_t s = sizeof *reject;
+	assert(s == 48 * 2);
 	blob_t out { duplicate_new(reinterpret_cast<uint8_t *>(reject), s), s };
 	delete reject;
 	return out;
