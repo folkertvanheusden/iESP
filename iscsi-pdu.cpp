@@ -1064,7 +1064,14 @@ bool iscsi_pdu_text_request::set(const uint8_t *const in, const size_t n)
 	if (iscsi_pdu_bhs::set(in, n) == false)
 		return false;
 
-	// TODO further validation
+	if (get_bits(text_req->b2, 0, 6) || text_req->filler2 || text_req->ahslen)
+		return false;
+
+	if (get_F() && get_C())
+		return false;
+
+	if (get_C() == false && get_TTT() != 0xffffffff)
+		return false;
 
 	return true;
 }

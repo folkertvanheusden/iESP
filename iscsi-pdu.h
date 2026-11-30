@@ -614,11 +614,13 @@ public:
 	bool set(const uint8_t *const in, const size_t n) override;
 	std::vector<blob_t> get() const override;
 
-	const uint8_t * get_LUN()      const { return text_req->LUN;              }
+	const uint8_t * get_LUN()      const { return text_req->LUN;                 }
 	      uint32_t get_CmdSN()     const { return my_NTOHL(text_req->CmdSN);     }
-	      uint32_t get_Itasktag()  const { return text_req->Itasktag;         }
+	      uint32_t get_Itasktag()  const { return text_req->Itasktag;            }
 	      uint32_t get_ExpStatSN() const { return my_NTOHL(text_req->ExpStatSN); }
-              uint32_t get_TTT()       const { return text_req->TTT;              }
+              uint32_t get_TTT()       const { return text_req->TTT;                 }
+              bool     get_F()         const { return get_bits(text_req->b2, 7, 1);  }
+              bool     get_C()         const { return get_bits(text_req->b2, 6, 1);  }
 
 	virtual std::optional<iscsi_response_set> get_response(scsi *const sd) override;
 };
