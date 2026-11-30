@@ -1147,7 +1147,10 @@ bool iscsi_pdu_text_reply::set(const iscsi_pdu_text_request & reply_to, scsi *co
 	}
 	else if (send_targets == INVALID_VALUE) {
 		DOLOG(logging::ll_info, "iscsi_pdu_text_reply::set", ses->get_endpoint_name(), "text request, sending REJECT/PROTOCOL_ERROR");
-		auto reject_pdu = generate_reject_pdu(reply_to, 0x04);
+		auto reject_pdu = generate_reject_pdu(reply_to, 0x04,
+				reply_to.get_ExpStatSN(),
+				reply_to.get_CmdSN() + (reply_to.get_I_flag() ? 0 : 1),
+				reply_to.get_CmdSN() + max_msg_depth);
 		if (reject_pdu.has_value() == false)
 			return false;
 		set_header = false;
@@ -1182,11 +1185,11 @@ bool iscsi_pdu_text_reply::set(const iscsi_pdu_text_request & reply_to, scsi *co
 		text_reply->datalenM   = text_reply_reply_data.second >>  8;
 		text_reply->datalenL   = text_reply_reply_data.second      ;
 		memcpy(text_reply->LUN, reply_to.get_LUN(), sizeof text_reply->LUN);
-		text_reply->TTT        = reply_to.get_TTT();
+		text_reply->TTT        = 0xffffffff;  // because F=1
 		text_reply->Itasktag   = reply_to.get_Itasktag();
-		text_reply->StatSN     = my_HTONL(reply_to.get_ExpStatSN());
-		text_reply->ExpCmdSN   = my_HTONL(reply_to.get_CmdSN() + 1);
-		text_reply->MaxCmdSN   = my_HTONL(reply_to.get_CmdSN() + max_msg_depth);
+		text_reply->StatSN   = my_HTONL(reply_to.get_ExpStatSN());
+		text_reply->ExpCmdSN = my_HTONL(reply_to.get_CmdSN() + 1);
+		text_reply->MaxCmdSN = my_HTONL(reply_to.get_CmdSN() + max_msg_depth);
 	}
 
 	return true;
@@ -1336,7 +1339,9 @@ std::vector<blob_t> iscsi_pdu_taskman_reply::get() const
 	return get_helper(taskman_reply, nullptr, 0);
 }
 
-std::optional<blob_t> generate_reject_pdu(const iscsi_pdu_bhs & about, const std::optional<uint8_t> reason)
+std::optional<blob_t> generate_reject_pdu(const iscsi_pdu_bhs & about, const std::optional<uint8_t> reason,
+		const std::optional<uint32_t> StatSN, const std::optional<uint32_t> ExpCmdSN,
+		const std::optional<uint32_t> MaxCmdSN)
 {
 	struct __reject__ {
 		uint8_t  b1;
@@ -1387,6 +1392,13 @@ std::optional<blob_t> generate_reject_pdu(const iscsi_pdu_bhs & about, const std
 		reject->reason = reason.value();
 	else
 		reject->reason = 0x09;  // (invalid PDU field)
+
+	if (StatSN.has_value())
+		reject->StatSN = my_HTONL(StatSN.value());
+	if (ExpCmdSN.has_value())
+		reject->ExpCmdSN = my_HTONL(ExpCmdSN.value());
+	if (MaxCmdSN.has_value())
+		reject->MaxCmdSN = my_HTONL(MaxCmdSN.value());
 
 	size_t s = sizeof *reject;
 	assert(s == 48 * 2);
