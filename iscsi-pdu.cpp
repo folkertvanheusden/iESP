@@ -1139,10 +1139,11 @@ bool iscsi_pdu_text_reply::set(const iscsi_pdu_text_request & reply_to, scsi *co
 	}
 
 	if (send_targets == OK || send_targets == NOT_SET) {
-		std::vector<std::string> kvs {
-			"TargetName=" + ses->get_target_name(),
-			"TargetAddress=" + ses->get_local_address() + ",1",
-		};
+		std::vector<std::string> kvs;
+		if (send_targets == OK) {
+			kvs.push_back("TargetName=" + ses->get_target_name());
+			kvs.push_back("TargetAddress=" + ses->get_local_address() + ",1");
+		}
 		for(auto & invalid_key: invalid_keys)
 			kvs.push_back(invalid_key + "=NotUnderstood");
 		auto temp = text_array_to_data(kvs);
