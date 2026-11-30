@@ -1113,7 +1113,7 @@ bool iscsi_pdu_text_reply::set(const iscsi_pdu_text_request & reply_to, scsi *co
 		return false;
 	auto kvs_in = data_to_text_array(data.value().first, data.value().second);
 	enum { OK, INVALID_VALUE, NOT_SET } send_targets = NOT_SET;
-	std::vector<std::string> invalid_keys;
+	std::set<std::string> invalid_keys;
 
 	for(const auto & kv: kvs_in) {
 		auto parts = split(kv, "=");
@@ -1132,7 +1132,7 @@ bool iscsi_pdu_text_reply::set(const iscsi_pdu_text_request & reply_to, scsi *co
 			send_targets = INVALID_VALUE;
 		}
 		else {
-			invalid_keys.push_back(parts[0]);
+			invalid_keys.insert(parts[0]);
 		}
 
 		DOLOG(logging::ll_debug, "iscsi_pdu_text_reply::set", ses->get_endpoint_name(), "text request, responding to: %s", kv.c_str());
