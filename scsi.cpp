@@ -854,7 +854,7 @@ scsi_response scsi::unmap(io_stats_t *const is, const std::string & identifier, 
 	uint32_t work_size       = std::min(unmap_data_size, uint32_t(data.second - 8));
 
 	if (work_size & 15) {
-		DOLOG(logging::ll_warning, "scsi::unmap", identifier, "data not multiple of 8 in size");
+		DOLOG(logging::ll_warning, "scsi::unmap", identifier, "data not multiple of 16 in size");
 		response.sense_data = error_invalid_field();
 		return response;
 	}
