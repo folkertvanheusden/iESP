@@ -186,7 +186,7 @@ scsi_response scsi::inquiry(const std::string & identifier, const uint64_t lun, 
 	else {
 		if (CDB[2] == 0x00) {  // supported vital product page
 			response.io.is_inline          = true;
-			response.io.what.data.second   = 9;
+			response.io.what.data.second   = 10;
 			response.io.what.data.first    = new uint8_t[response.io.what.data.second]();
 			response.io.what.data.first[0] = device_type;
 			response.io.what.data.first[1] = CDB[2];
@@ -197,6 +197,7 @@ scsi_response scsi::inquiry(const std::string & identifier, const uint64_t lun, 
 			response.io.what.data.first[6] = 0x83;  // see CDB[2] below
 			response.io.what.data.first[7] = 0xb0;
 			response.io.what.data.first[8] = 0xb1;
+			response.io.what.data.first[9] = 0xb2;
 		}
 		else if (CDB[2] == 0x80) {  // unit serial number page
 			response.io.is_inline          = true;
