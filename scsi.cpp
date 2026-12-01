@@ -1293,7 +1293,8 @@ bool scsi::unlock_device()
 
 	DOLOG(logging::ll_error, "scsi::unlock_device", "-", "device is locked by someone else!");
 
-	return false;
+	// lock was not reset, but this situation is a NOP so return true
+	return true;
 #endif
 }
 
