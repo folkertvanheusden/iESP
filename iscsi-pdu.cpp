@@ -1162,15 +1162,17 @@ bool iscsi_pdu_text_reply::set(const iscsi_pdu_text_request & reply_to, scsi *co
 		text_reply->TTT        = 0xffffffff;  // because F=1
 		text_reply->Itasktag   = reply_to.get_Itasktag();
 		text_reply->StatSN   = my_HTONL(reply_to.get_ExpStatSN());
-		text_reply->ExpCmdSN = my_HTONL(reply_to.get_CmdSN() + 1);
-		text_reply->MaxCmdSN = my_HTONL(reply_to.get_CmdSN() + max_msg_depth);
+		auto cmd_sn = reply_to.get_CmdSN();
+		text_reply->ExpCmdSN = my_HTONL(cmd_sn + 1);
+		text_reply->MaxCmdSN = my_HTONL(cmd_sn + max_msg_depth);
 	}
 	else if (send_targets == INVALID_VALUE) {
 		DOLOG(logging::ll_info, "iscsi_pdu_text_reply::set", ses->get_endpoint_name(), "text request, sending REJECT/PROTOCOL_ERROR");
+		auto cmd_sn = reply_to.get_CmdSN();
 		auto reject_pdu = generate_reject_pdu(reply_to, 0x04,
 				reply_to.get_ExpStatSN(),
-				reply_to.get_CmdSN() + (reply_to.get_I_flag() ? 0 : 1),
-				reply_to.get_CmdSN() + max_msg_depth);
+				cmd_sn + (reply_to.get_I_flag() ? 0 : 1),
+				cmd_sn + max_msg_depth);
 		if (reject_pdu.has_value() == false)
 			return false;
 		static_assert(sizeof(__text_reply__) == 48);
