@@ -631,6 +631,7 @@ scsi_response scsi::report_supported_operation_codes(const std::string & identif
 
 	uint8_t service_action     = CDB[1] & 31;
 	uint8_t reporting_options  = CDB[2] & 7;
+	bool    rctd               = CDB[2] & 128;
 	uint8_t req_operation_code = CDB[3];
 	DOLOG(logging::ll_debug, "scsi::report_supported_operation_codes", identifier, "REPORT SUPPORTED OPERATION CODES, service action %02xh, requested operation code %02xh, reporting options: %xh", service_action, req_operation_code, reporting_options);
 	bool ok = false;
@@ -638,25 +639,31 @@ scsi_response scsi::report_supported_operation_codes(const std::string & identif
 	if (service_action == 0x0c) {
 		if (reporting_options == 0) {  // all
 			size_t n_elements = scsi_a3_data.size();
-			size_t total_size = n_elements * 8;
+			size_t total_size = n_elements * 20;
 
 			response.io.is_inline           = true;
 			response.io.what.data.second    = 4 + total_size;
 			response.io.what.data.first     = new uint8_t[response.io.what.data.second]();
-			response.io.what.data.first[0] = (total_size + 0) >> 24;
-			response.io.what.data.first[1] = (total_size + 0) >> 16;
-			response.io.what.data.first[2] = (total_size + 0) >>  8;
-			response.io.what.data.first[3] = (total_size + 0);
-
-			assert(total_size < 256);
 
 			size_t add_offset = 0;
 			for(auto & it: scsi_a3_data) {
 				size_t offset = 4 + add_offset;
 				response.io.what.data.first[offset + 0] = it.first;
+				response.io.what.data.first[offset + 5] = rctd << 1;  // CTDP
 				response.io.what.data.first[offset + 7] = it.second.cdb_length;
-				add_offset += 8;
+				if (rctd) {
+					response.io.what.data.first[offset + 9] = 10;
+					add_offset += 20;
+				}
+				else {
+					add_offset += 8;
+				}
 			}
+
+			response.io.what.data.first[0] = (add_offset + 0) >> 24;
+			response.io.what.data.first[1] = (add_offset + 0) >> 16;
+			response.io.what.data.first[2] = (add_offset + 0) >>  8;
+			response.io.what.data.first[3] = (add_offset + 0);
 
 			ok = true;
 		}
