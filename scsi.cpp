@@ -658,7 +658,6 @@ scsi_response scsi::report_supported_operation_codes(const std::string & identif
 			size_t total_size = n_elements * 20;
 
 			response.io.is_inline           = true;
-			response.io.what.data.second    = 4 + total_size;
 			response.io.what.data.first     = new uint8_t[response.io.what.data.second]();
 
 			size_t add_offset = 0;
@@ -680,6 +679,8 @@ scsi_response scsi::report_supported_operation_codes(const std::string & identif
 			response.io.what.data.first[1] = (add_offset + 0) >> 16;
 			response.io.what.data.first[2] = (add_offset + 0) >>  8;
 			response.io.what.data.first[3] = (add_offset + 0);
+
+			response.io.what.data.second   = 4 + add_offset;
 
 			ok = true;
 		}
