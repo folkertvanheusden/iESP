@@ -375,7 +375,7 @@ scsi_response scsi::get_lba_status(const std::string & identifier, const uint64_
 			response.io.what.data.first[0] = 0;
 			response.io.what.data.first[1] = 0;
 			response.io.what.data.first[2] = 0;
-			response.io.what.data.first[3] = response.io.what.data.second - 3;
+			response.io.what.data.first[3] = response.io.what.data.second - 4;
 			memcpy(&response.io.what.data.first[8], &CDB[2], 8);  // LBA STATUS LOGICAL BLOCK ADDRESS
 			memcpy(&response.io.what.data.first[16], &CDB[10], 4);  // ALLOCATION LENGTH
 		}
