@@ -89,7 +89,7 @@ public:
 
 	enum scsi_opcode {
 		o_test_unit_ready  = 0x00,
-		o_request_sense    = 0x02,
+		o_request_sense    = 0x03,
 		o_read_6           = 0x08,
 		o_write_6          = 0x0a,
 		o_seek_6           = 0x0b,
