@@ -447,10 +447,14 @@ scsi_response scsi::write_verify(io_stats_t *const is, const std::string & ident
 		DOLOG(logging::ll_error, "scsi::write_", identifier, "Unknown write mode");
 	}
 
-	bool fua = CDB[1] & 8;
+	bool fua                = CDB[1] & 8;
 
 	auto backend_block_size = b->get_block_size();
 	response.amount_of_data_expected = transfer_length * backend_block_size;
+
+	bool wrprotect_bits     = false;
+	if (opcode != o_write_6)  // verify 10 has 'VRPROTECT'
+		wrprotect_bits = CDB[1] & (128 + 64 + 32);
 
 	DOLOG(logging::ll_debug, "scsi::write_verify", identifier, "WRITE_%s, offset %" PRIu64 ", %u sectors", name, lba, transfer_length);
 
@@ -458,6 +462,10 @@ scsi_response scsi::write_verify(io_stats_t *const is, const std::string & ident
 	if (vr.has_value()) {
 		DOLOG(logging::ll_error, "scsi::write_verify", identifier, "WRITE_1x parameters invalid");
 		response.sense_data = vr.value();
+	}
+	else if (wrprotect_bits) {  // not supported
+		DOLOG(logging::ll_debug, "scsi::read_", identifier, "WRITE_1x WRPROTECT not supported");
+		response.sense_data = error_invalid_field();
 	}
 	else if (data.first) {
 		DOLOG(logging::ll_debug, "scsi::write_verify", identifier, "write command includes data (%zu bytes)", data.second);
