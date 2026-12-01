@@ -575,6 +575,10 @@ scsi_response scsi::read_(const std::string & identifier, const uint64_t lun, co
 		DOLOG(logging::ll_error, "scsi::read_", identifier, "Unknown read mode");
 	}
 
+	bool     rdprotect_bits  = false;
+	if (opcode != o_read_6)
+		rdprotect_bits = CDB[1] & (128 + 64 + 32);
+
 	auto backend_block_size = b->get_block_size();
 	response.amount_of_data_expected = transfer_length * backend_block_size;
 
@@ -582,6 +586,10 @@ scsi_response scsi::read_(const std::string & identifier, const uint64_t lun, co
 	if (vr.has_value()) {
 		DOLOG(logging::ll_error, "scsi::read_", identifier, "READ_1x parameters invalid");
 		response.sense_data = vr.value();
+	}
+	else if (rdprotect_bits) {  // not supported
+		DOLOG(logging::ll_debug, "scsi::read_", identifier, "READ_1x RDPROTECT not supported");
+		response.sense_data = error_invalid_field();
 	}
 	else if (transfer_length == 0) {
 		DOLOG(logging::ll_debug, "scsi::read_", identifier, "READ_1x 0-read");
