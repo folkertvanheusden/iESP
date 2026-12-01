@@ -1270,6 +1270,7 @@ bool scsi::unlock_device()
 	}
 
 	if (locked_by.value() == std::this_thread::get_id()) {
+		DOLOG(logging::ll_debug, "scsi::unlock_device", "-", "device succesfully unlocked");
 		locked_by.reset();
 		return true;
 	}
