@@ -61,7 +61,7 @@ endif ((NOT IS_WINDOWS) AND (NOT IS_MAC))
 
 #set(CMAKE_BUILD_TYPE RelWithDebInfo)
 set(CMAKE_BUILD_TYPE Debug)
-target_link_libraries(iesp -fsanitize=address,undefined)
+#target_link_libraries(iesp -fsanitize=address,undefined)
 #target_link_libraries(iesp --coverage)
 
 include(GNUInstallDirs)
