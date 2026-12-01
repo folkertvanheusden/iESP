@@ -922,7 +922,7 @@ scsi_response scsi::write_same(io_stats_t *const is, const std::string & identif
 	auto backend_block_size = b->get_block_size();
 
 	response.r2t.is_write_same       = true;
-	response.amount_of_data_expected = transfer_length * backend_block_size;
+	response.amount_of_data_expected = 1 * backend_block_size;
 
 	auto vr = validate_request(lba, transfer_length, CDB);
 	if (vr.has_value()) {
@@ -992,8 +992,11 @@ scsi_response scsi::write_same(io_stats_t *const is, const std::string & identif
 		DOLOG(logging::ll_debug, "scsi::write_same", identifier, "WRITE_SAME without data");
 
 		// should be 1 block
-		if (transfer_length == backend_block_size)
+		if (transfer_length == 1) {
 			response.type = ir_r2t;  // allow R2T packets to come in
+			response.r2t.buffer_lba = lba;
+			response.r2t.bytes_left = transfer_length * backend_block_size;
+		}
 		else {
 			response.type = ir_empty_sense;
 			DOLOG(logging::ll_error, "scsi::write_same", identifier, "WRITE_SAME with invalid transfer_length (%u versus %u)",
