@@ -32,7 +32,7 @@ uint32_t session::get_inc_datasn(const uint32_t data_sn_itt)
 
 bool session::init_r2t_session(const r2t_session & rs, const bool fua, iscsi_pdu_scsi_cmd *const pdu, const uint32_t transfer_tag)
 {
-	if (r2t_sessions.size() > MAX_N_CONCURRENT_R2T) {
+	if (r2t_sessions.size() >= MAX_N_CONCURRENT_R2T) {
 		DOLOG(logging::ll_warning, "session::init_r2t_session", get_endpoint_name(), "maximum number of parallel R2T sessions reached");
 		return false;
 	}
