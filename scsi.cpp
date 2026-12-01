@@ -848,7 +848,7 @@ scsi_response scsi::unmap(io_stats_t *const is, const std::string & identifier, 
 		return response;
 	}
 
-	uint32_t unmap_data_size = (CDB[7] << 16) | CDB[8];
+	uint32_t unmap_data_size = (CDB[7] << 8) | CDB[8];
 	uint32_t work_size       = std::min(unmap_data_size, uint32_t(data.second - 8));
 
 	if (work_size & 15) {
