@@ -219,14 +219,14 @@ bool com_client_sockets::recv(uint8_t *const to, const size_t n)
 
 std::string convert_sockaddr_to_name(const sockaddr *const addr, const socklen_t addr_len)
 {
-        char host[256];
+        char host[256] {};
 
 #if defined(ESP32)
 	auto sa_addr = reinterpret_cast<const sockaddr_in *>(addr);
 	inet_ntop(addr->sa_family, &sa_addr->sin_addr.s_addr, host, sizeof host);
 	return host + myformat(":%d", sa_addr->sin_port);
 #else
-        char serv[16];
+        char serv[16] {};
 	getnameinfo(addr, addr_len, host, sizeof(host), serv, sizeof(serv), NI_NUMERICHOST | NI_NUMERICSERV);
 	return myformat("[%s]:%s", host, serv);
 #endif
