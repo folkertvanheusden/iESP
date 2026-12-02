@@ -511,10 +511,12 @@ iscsi_fail_reason server::push_response(com_client *const cc, session *const ses
 			scsi::scsi_rw_result rc = scsi::rw_fail_general;
 
 			if (current_n < s->get_block_size()) {
-				uint8_t *temp_buffer = new uint8_t[s->get_block_size()];
+				uint8_t *temp_buffer = new uint8_t[s->get_block_size()]();
 				rc = s->read(ses->get_io_stats(), current_lba, 1, temp_buffer);
-				if (rc == scsi::rw_ok)
-					memcpy(data_pointer, temp_buffer, current_n);
+				if (rc == scsi::rw_ok) {
+					auto buffer_offset = offset % s->get_block_size();
+					memcpy(data_pointer, &temp_buffer[buffer_offset], current_n);
+				}
 				delete [] temp_buffer;
 			}
 			else {
