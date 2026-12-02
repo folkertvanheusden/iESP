@@ -210,15 +210,18 @@ scsi_response scsi::inquiry(const std::string & identifier, const uint64_t lun, 
 		}
 		else if (CDB[2] == 0x83) {  // device identification page
 			response.io.is_inline          = true;
-			response.io.what.data.second   = 8 + serial.size();
+			response.io.what.data.second   = 8 + 8 + 8;
 			response.io.what.data.first    = new uint8_t[response.io.what.data.second]();
 			response.io.what.data.first[0] = device_type;
 			response.io.what.data.first[1] = CDB[2];
 			response.io.what.data.first[3] = response.io.what.data.second - 4;
+
 			response.io.what.data.first[4] = 2 | (5 << 4);  // 2 = ascii, 5 = iscsi
 			response.io.what.data.first[5] = 128;  // PIV
-			response.io.what.data.first[7] = serial.size();
-			memcpy(&response.io.what.data.first[8], serial.c_str(), serial.size());
+			response.io.what.data.first[7] = 8 + 8;  // vendor + vendor specific
+			memcpy(&response.io.what.data.first[8], "vnHeusdn", 8);
+			memset(&response.io.what.data.first[16], ' ', 8);
+			memcpy(&response.io.what.data.first[16], serial.c_str(), std::min(size_t(8), serial.size()));
 		}
 		else if (CDB[2] == 0xb0) {  // block limits
 			response.io.is_inline          = true;
