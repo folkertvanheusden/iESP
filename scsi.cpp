@@ -111,11 +111,22 @@ scsi_response scsi::mode_sense(const std::string & identifier, const uint64_t lu
 		DOLOG(logging::ll_debug, method, identifier, "MODE SENSE %d: AllocationLength: %d", method_nr, CDB[4]);
 		DOLOG(logging::ll_debug, method, identifier, "MODE SENSE %d: Control: %02xh", method_nr, CDB[5]);
 		response.io.is_inline          = true;
-		response.io.what.data.second   = 4;
-		response.io.what.data.first    = new uint8_t[response.io.what.data.second]();
-		response.io.what.data.first[0] = response.io.what.data.second - 1;  // length
-		response.io.what.data.first[1] = 0;  // medium type
-		response.io.what.data.first[2] = 16;  // DPOFUA
+
+		if (page_code == 0x0a) {  // control mode page
+			response.io.what.data.second   = 12;
+			response.io.what.data.first    = new uint8_t[response.io.what.data.second]();
+			response.io.what.data.first[0] = 0x0a;  // PAGE CODE (0ah)
+			response.io.what.data.first[1] = response.io.what.data.second - 1;  // length
+			// all flags set to disabled/not supported/etc
+		}
+		else {
+			// ???
+			response.io.what.data.second   = 4;
+			response.io.what.data.first    = new uint8_t[response.io.what.data.second]();
+			response.io.what.data.first[0] = response.io.what.data.second - 1;  // length
+			response.io.what.data.first[1] = 0;  // medium type
+			response.io.what.data.first[2] = 16;  // DPOFUA
+		}
 	}
 
 	return response;
