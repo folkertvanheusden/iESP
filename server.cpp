@@ -322,10 +322,6 @@ iscsi_fail_reason server::push_response(com_client *const cc, session *const ses
 			}
 
 			uint64_t             lba = session->buffer_lba + offset / block_size;
-			if (lba > session->end_lba) {
-				DOLOG(logging::ll_info, "server::push_response", cc->get_endpoint_name(), "offset out of range");
-				return IFR_INVALID_FIELD;
-			}
 			scsi::scsi_rw_result rc  = scsi::scsi_rw_result::rw_ok;
 
 			if (session->is_write_same) {  // makes no sense to do this in R2T?
