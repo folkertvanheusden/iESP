@@ -6,6 +6,11 @@
 #include <string>
 #include <vector>
 
+#if defined(ARDUINO)
+#define MAX_MSG_DEPTH 1
+#else
+#define MAX_MSG_DEPTH 128
+#endif
 
 #if defined(ARDUINO)
 #define MAX_DATA_SEGMENT_SIZE 8192  // 8 kB, less fails with at least the libiscsi test-set

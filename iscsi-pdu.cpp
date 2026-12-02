@@ -10,12 +10,6 @@
 #include "utils.h"
 
 
-#if defined(ARDUINO)
-constexpr int max_msg_depth = 1;
-#else
-constexpr int max_msg_depth = 128;
-#endif
-
 std::optional<std::string> pdu_opcode_to_string(const iscsi_pdu_bhs::iscsi_bhs_opcode opcode)
 {
 	switch(opcode) {
@@ -743,7 +737,7 @@ bool iscsi_pdu_scsi_response::set(const iscsi_pdu_scsi_cmd & reply_to, const std
 
 	auto new_cmd_sn = ses->get_exp_cmd_sn();
 	pdu_response->ExpCmdSN   = my_HTONL(new_cmd_sn);
-	pdu_response->MaxCmdSN   = my_HTONL(new_cmd_sn + max_msg_depth - 1);
+	pdu_response->MaxCmdSN   = my_HTONL(new_cmd_sn + MAX_MSG_DEPTH - 1);
 
 	pdu_response->ExpDataSN  = my_HTONL(0);
 
@@ -859,7 +853,7 @@ std::vector<blob_t> iscsi_pdu_scsi_data_in::get() const
 		pdu_data_in->Itasktag   = reply_to_copy->get_Itasktag();
 		pdu_data_in->StatSN     = my_HTONL(reply_to_copy->get_ExpStatSN());
 		pdu_data_in->ExpCmdSN   = my_HTONL(ses->get_exp_cmd_sn());
-		pdu_data_in->MaxCmdSN   = my_HTONL(ses->get_exp_cmd_sn() + max_msg_depth - 1);
+		pdu_data_in->MaxCmdSN   = my_HTONL(ses->get_exp_cmd_sn() + MAX_MSG_DEPTH - 1);
 		pdu_data_in->DataSN     = my_HTONL(ses->get_inc_datasn(reply_to_copy->get_Itasktag()));
 		pdu_data_in->bufferoff  = my_HTONL(i);
 
@@ -889,7 +883,7 @@ std::pair<blob_t, uint8_t *> iscsi_pdu_scsi_data_in::gen_data_in_pdu(session *co
 	pdu_data_in.Itasktag   = reply_to.get_Itasktag();
 	pdu_data_in.StatSN     = my_HTONL(reply_to.get_ExpStatSN());
 	pdu_data_in.ExpCmdSN   = my_HTONL(reply_to.get_CmdSN() + 1);
-	pdu_data_in.MaxCmdSN   = my_HTONL(reply_to.get_CmdSN() + max_msg_depth);
+	pdu_data_in.MaxCmdSN   = my_HTONL(reply_to.get_CmdSN() + MAX_MSG_DEPTH);
 	pdu_data_in.DataSN     = my_HTONL(ses->get_inc_datasn(reply_to.get_Itasktag()));
 	pdu_data_in.bufferoff  = my_HTONL(offset_in_data);
 
@@ -1010,7 +1004,7 @@ bool iscsi_pdu_nop_in::set(const iscsi_pdu_nop_out & reply_to)
 	nop_in->TTT        = reply_to.get_TTT();
 	nop_in->StatSN     = my_HTONL(reply_to.get_ExpStatSN());
 	nop_in->ExpCmdSN   = my_HTONL(ses->get_exp_cmd_sn());
-	nop_in->MaxCmdSN   = my_HTONL(ses->get_exp_cmd_sn() + max_msg_depth - 1);
+	nop_in->MaxCmdSN   = my_HTONL(ses->get_exp_cmd_sn() + MAX_MSG_DEPTH - 1);
 
 	return true;
 }
@@ -1042,7 +1036,7 @@ bool iscsi_pdu_scsi_r2t::set(const iscsi_pdu_scsi_cmd & reply_to, const uint32_t
 	pdu_scsi_r2t->TTT        = TTT;
 	pdu_scsi_r2t->StatSN     = my_HTONL(reply_to.get_ExpStatSN());
 	pdu_scsi_r2t->ExpCmdSN   = my_HTONL(ses->get_exp_cmd_sn());
-	pdu_scsi_r2t->MaxCmdSN   = my_HTONL(ses->get_exp_cmd_sn() + max_msg_depth - 1);
+	pdu_scsi_r2t->MaxCmdSN   = my_HTONL(ses->get_exp_cmd_sn() + MAX_MSG_DEPTH - 1);
 	pdu_scsi_r2t->bufferoff  = my_HTONL(buffer_offset);
 	pdu_scsi_r2t->DDTF       = my_HTONL(data_length);
 
@@ -1156,7 +1150,6 @@ bool iscsi_pdu_text_reply::set(const iscsi_pdu_text_request & reply_to, scsi *co
 
 		*text_reply = { };
 		set_bits(&text_reply->b1, 0, 6, o_text_resp);  // opcode, 0x24
-
 		set_bits(&text_reply->b2, 7, 1, true);  // F
 		text_reply->ahslen     = 0;
 		text_reply->datalenH   = text_reply_reply_data.second >> 16;
@@ -1167,7 +1160,7 @@ bool iscsi_pdu_text_reply::set(const iscsi_pdu_text_request & reply_to, scsi *co
 		text_reply->Itasktag   = reply_to.get_Itasktag();
 		text_reply->StatSN   = my_HTONL(reply_to.get_ExpStatSN());
 		text_reply->ExpCmdSN   = my_HTONL(reply_to.get_CmdSN() + 1);
-		text_reply->MaxCmdSN   = my_HTONL(reply_to.get_CmdSN() + max_msg_depth);
+		text_reply->MaxCmdSN   = my_HTONL(reply_to.get_CmdSN() + MAX_MSG_DEPTH);
 	}
 	else if (send_targets == INVALID_VALUE) {
 		DOLOG(logging::ll_info, "iscsi_pdu_text_reply::set", ses->get_endpoint_name(), "text request, sending REJECT/PROTOCOL_ERROR");
@@ -1175,7 +1168,7 @@ bool iscsi_pdu_text_reply::set(const iscsi_pdu_text_request & reply_to, scsi *co
 		auto reject_pdu = generate_reject_pdu(reply_to, 0x04,
 				reply_to.get_ExpStatSN(),
 				ses->get_exp_cmd_sn(),
-				ses->get_exp_cmd_sn() + max_msg_depth - 1);
+				ses->get_exp_cmd_sn() + MAX_MSG_DEPTH - 1);
 		if (reject_pdu.has_value() == false)
 			return false;
 		static_assert(sizeof(__text_reply__) == 48);
@@ -1327,7 +1320,7 @@ bool iscsi_pdu_taskman_reply::set(const iscsi_pdu_taskman_request & reply_to)
 	taskman_reply->Itasktag = reply_to.get_Itasktag();
 	taskman_reply->StatSN   = my_HTONL(reply_to.get_ExpStatSN());
 	taskman_reply->ExpCmdSN   = my_HTONL(ses->get_exp_cmd_sn());
-	taskman_reply->MaxCmdSN   = my_HTONL(ses->get_exp_cmd_sn() + max_msg_depth - 1);
+	taskman_reply->MaxCmdSN   = my_HTONL(ses->get_exp_cmd_sn() + MAX_MSG_DEPTH - 1);
 
 	return true;
 }
