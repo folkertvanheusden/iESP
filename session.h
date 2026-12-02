@@ -44,6 +44,8 @@ private:
 	std::optional<uint8_t>     chap_I;
 	std::optional<std::string> chap_C;
 
+	std::optional<uint32_t> expected_cmd_sn;
+
 public:
 	session(com_client *const connected_to, const std::string & target_name, const bool allow_digest);
 	virtual ~session();
@@ -56,6 +58,10 @@ public:
 	void         set_handshake_state(const handshake_state_t new_state) { handshake_state = new_state; }
 	uint8_t      get_chap_I();
 	std::string  get_chap_C();
+
+	void     init_cmd_sn   (const uint32_t cmd_sn);
+	void     ack_cmd_sn    (const uint32_t cmd_sn, const bool immediate);
+	uint32_t get_exp_cmd_sn() const;
 
 	void     set_header_digest(const bool v) { header_digest = v; }
 	void     set_data_digest  (const bool v) { data_digest   = v; }

@@ -142,6 +142,15 @@ std::tuple<iscsi_pdu_bhs *, iscsi_fail_reason, uint64_t> server::receive_pdu(com
 			DOLOG(logging::ll_debug, "server::receive_pdu", cc->get_endpoint_name(), "initialize PDU: validation failed");
 		}
 
+		if (ok) {
+			if (auto csn = pdu_obj->get_cmd_sn_opt(); csn.has_value()) {
+				if (opcode == iscsi_pdu_bhs::iscsi_bhs_opcode::o_login_req)
+					(*ses)->init_cmd_sn(csn.value());
+				else
+					(*ses)->ack_cmd_sn(csn.value(), pdu_obj->get_I_flag());
+			}
+		}
+
 		if (bhs.get_opcode() == iscsi_pdu_bhs::iscsi_bhs_opcode::o_login_req) {
 			is->iscsiTgtLoginAccepts++;
 

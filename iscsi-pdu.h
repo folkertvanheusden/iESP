@@ -123,7 +123,6 @@ public:
 	bool             set_ahs_segment(std::pair<const uint8_t *, size_t> ahs_in);
 
 	uint64_t         get_LUN_nr()      const { return *reinterpret_cast<const uint64_t *>(bhs->lunfields);          }
-
 	bool             get_I_flag()      const { return get_bits(bhs->b1, 6, 1);                                      }
 	iscsi_bhs_opcode get_opcode()      const { return iscsi_bhs_opcode(get_bits(bhs->b1, 0, 6));                    }
 	blob_t           get_raw()         const;
@@ -132,6 +131,7 @@ public:
 	virtual bool     set_data(const std::pair<const uint8_t *, size_t> & data_in);
 
 	virtual std::optional<iscsi_response_set> get_response(scsi *const sd);
+	virtual std::optional<uint32_t>           get_cmd_sn_opt() const { return { }; }
 };
 
 struct iscsi_response_set
@@ -209,6 +209,7 @@ public:
 
 	virtual bool   set_data(const std::pair<const uint8_t *, size_t> & data_in) override;
 	virtual std::optional<iscsi_response_set> get_response(scsi *const sd) override;
+	std::optional<uint32_t> get_cmd_sn_opt() const override { return get_CmdSN(); }
 };
 
 class iscsi_pdu_login_reply : public iscsi_pdu_bhs
@@ -309,6 +310,7 @@ public:
 	virtual std::optional<iscsi_response_set> get_response(scsi *const sd) override;
 	// special case: response after one or more data-out PDUs
 	std::optional<iscsi_response_set> get_response(scsi *const sd, const uint8_t error);
+	std::optional<uint32_t> get_cmd_sn_opt() const override { return get_CmdSN(); }
 };
 
 class iscsi_pdu_scsi_data_in : public iscsi_pdu_bhs  // 0x25
@@ -500,6 +502,7 @@ public:
 	      uint32_t  get_ExpStatSN()  const { return my_NTOHL(nop_out->ExpStatSN); }
 
 	virtual std::optional<iscsi_response_set> get_response(scsi *const sd) override;
+	std::optional<uint32_t> get_cmd_sn_opt() const override { return get_CmdSN(); }
 };
 
 class iscsi_pdu_nop_in : public iscsi_pdu_bhs  // NOP-In
@@ -623,6 +626,7 @@ public:
               bool     get_C()         const { return get_bits(text_req->b2, 6, 1);  }
 
 	virtual std::optional<iscsi_response_set> get_response(scsi *const sd) override;
+	std::optional<uint32_t> get_cmd_sn_opt() const override { return get_CmdSN(); }
 };
 
 class iscsi_pdu_text_reply : public iscsi_pdu_bhs  // 0x24
