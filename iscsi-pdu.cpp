@@ -857,7 +857,6 @@ std::vector<blob_t> iscsi_pdu_scsi_data_in::get() const
 		pdu_data_in->MaxCmdSN   = my_HTONL(reply_to_copy->get_CmdSN() + max_msg_depth);
 		pdu_data_in->DataSN     = my_HTONL(ses->get_inc_datasn(reply_to_copy->get_Itasktag()));
 		pdu_data_in->bufferoff  = my_HTONL(i);
-		pdu_data_in->ResidualCt = my_HTONL(use_pdu_data_size - i);
 
 		auto temp_out = get_helper(pdu_data_in, pdu_data_in_data.first + i, cur_len);
 		v_out.push_back(temp_out.at(0));
