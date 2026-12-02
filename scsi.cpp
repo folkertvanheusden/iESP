@@ -528,6 +528,7 @@ scsi_response scsi::write_verify(io_stats_t *const is, const std::string & ident
 			else {  // allow R2T packets to come in
 				response.type           = ir_r2t;
 				response.r2t.buffer_lba = lba;
+				response.r2t.end_lba    = lba + transfer_length;
 				response.r2t.fua        = fua;
 				if (received_blocks <= transfer_length)
 					response.r2t.bytes_left = (transfer_length - received_blocks) * backend_block_size;
@@ -544,6 +545,7 @@ scsi_response scsi::write_verify(io_stats_t *const is, const std::string & ident
 		if (transfer_length) {
 			response.type           = ir_r2t;  // allow R2T packets to come in
 			response.r2t.buffer_lba = lba;
+			response.r2t.end_lba    = lba + transfer_length;
 			response.r2t.fua        = fua;
 			response.r2t.bytes_left = transfer_length * backend_block_size;
 			DOLOG(logging::ll_debug, "scsi::write_verify", identifier, "starting R2T with %u bytes left (LBA: %" PRIu64 ")", response.r2t.bytes_left, response.r2t.buffer_lba);
@@ -997,6 +999,7 @@ scsi_response scsi::write_same(io_stats_t *const is, const std::string & identif
 		if (transfer_length == 1) {
 			response.type = ir_r2t;  // allow R2T packets to come in
 			response.r2t.buffer_lba = lba;
+			response.r2t.end_lba    = lba + transfer_length;
 			response.r2t.bytes_left = transfer_length * backend_block_size;
 		}
 		else {

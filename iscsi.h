@@ -24,6 +24,7 @@ typedef struct {
 
 struct r2t_session {
 	uint64_t buffer_lba;
+	uint64_t end_lba;
 	uint32_t bytes_left;
 	uint32_t bytes_done;
 	blob_t   PDU_initiator;
