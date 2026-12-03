@@ -1126,7 +1126,7 @@ bool iscsi_pdu_text_reply::set(const iscsi_pdu_text_request & reply_to, scsi *co
 				break;
 			}
 
-			DOLOG(logging::ll_error, "iscsi_pdu_text_reply::set", ses->get_endpoint_name(), "SendTargets has unknown key (%s)", parts[1].c_str());
+			DOLOG(logging::ll_error, "iscsi_pdu_text_reply::set", ses->get_endpoint_name(), "SendTargets has unknown value (%s)", parts[1].c_str());
 			send_targets = INVALID_VALUE;
 		}
 		else {
@@ -1139,7 +1139,7 @@ bool iscsi_pdu_text_reply::set(const iscsi_pdu_text_request & reply_to, scsi *co
 	if (send_targets == OK || send_targets == NOT_SET) {
 		std::vector<std::string> kvs;
 		if (send_targets == OK) {
-			kvs.push_back("TargetName=" + ses->get_target_name());
+			kvs.push_back("TargetName="    + ses->get_target_name  ()       );
 			kvs.push_back("TargetAddress=" + ses->get_local_address() + ",1");
 		}
 		for(auto & invalid_key: invalid_keys)
@@ -1158,7 +1158,7 @@ bool iscsi_pdu_text_reply::set(const iscsi_pdu_text_request & reply_to, scsi *co
 		memcpy(text_reply->LUN, reply_to.get_LUN(), sizeof text_reply->LUN);
 		text_reply->TTT        = 0xffffffff;  // because F=1
 		text_reply->Itasktag   = reply_to.get_Itasktag();
-		text_reply->StatSN   = my_HTONL(reply_to.get_ExpStatSN());
+		text_reply->StatSN     = my_HTONL(reply_to.get_ExpStatSN());
 		text_reply->ExpCmdSN   = my_HTONL(reply_to.get_CmdSN() + 1);
 		text_reply->MaxCmdSN   = my_HTONL(reply_to.get_CmdSN() + MAX_MSG_DEPTH);
 	}
