@@ -1,3 +1,5 @@
+4b6842d45ef7fdf751ef4bbb53883728f7b6d4c1 & 4d473f2889da6ff075dc9d2d3960483e301058aa: 4 errors, 16 asserts in libisci test suite
+
 _ libiscsitests: alignment of data when reading < block_size
 
 - different iscsi blocksize from physical blocksize to help throughput
