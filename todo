@@ -1,7 +1,4 @@
-_ R2T tests in libisci validation suite
-_ ^ alignment of data when reading < block_size
-
-- std::string_view
+_ libiscsitests: alignment of data when reading < block_size
 
 - different iscsi blocksize from physical blocksize to help throughput
 
