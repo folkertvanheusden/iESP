@@ -671,7 +671,7 @@ scsi_response scsi::report_supported_operation_codes(const std::string & identif
 	if (service_action == 0x0c) {
 		if (reporting_options == 0) {  // all
 			size_t n_elements = scsi_a3_data.size();
-			size_t total_size = n_elements * 20;
+			size_t total_size = n_elements * 20 + 4;
 
 			response.io.is_inline           = true;
 			response.io.what.data.first     = new uint8_t[total_size]();
