@@ -108,8 +108,10 @@ void session::ack_cmd_sn(const uint32_t cmd_sn, const bool immediate)
 {
 	if (immediate || expected_cmd_sn.has_value() == false)
 		return;
-	if (cmd_sn == expected_cmd_sn.value())
+	if (cmd_sn == expected_cmd_sn.value()) {
+		DOLOG(logging::ll_warning, "session::remove_r2t_session", get_endpoint_name(), "Increasing ExpCmdSN");
 		expected_cmd_sn = cmd_sn + 1;
+	}
 	else {
 		DOLOG(logging::ll_warning, "session::remove_r2t_session", get_endpoint_name(), "CmdSN invalid, expected %u got %u",
 				expected_cmd_sn.value(), cmd_sn);
