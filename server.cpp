@@ -152,7 +152,7 @@ std::tuple<iscsi_pdu_bhs *, iscsi_fail_reason, uint64_t> server::receive_pdu(com
 		}
 
 		if (ok) {
-			if (auto csn = pdu_obj->get_cmd_sn_opt(); csn.has_value()) {
+			if (auto csn = pdu_obj->get_cmd_sn_opt(); csn.has_value() && pdu_obj->get_I_flag() == false) {
 				auto exp_cmd_sn = (*ses)->get_exp_cmd_sn();
 				if (exp_cmd_sn + MAX_MSG_DEPTH <= csn.value() || csn.value() < exp_cmd_sn) {
 					DOLOG(logging::ll_error, "server::receive_pdu", cc->get_endpoint_name(), "CmdSN (%d) out of range (%d...%d)",
@@ -656,8 +656,8 @@ void server::handler()
 					std::optional<blob_t>  reject;
 					std::optional<uint8_t> reason;
 
-					if (ifr == IFR_INVALID_FIELD || ifr == IFR_MISC) {
-						DOLOG(logging::ll_info, "server::handler", ses->get_endpoint_name(), "INVALID FIELD/MISC");
+					if (ifr == IFR_INVALID_FIELD || ifr == IFR_MISC || ifr == IFR_INVALID_SN) {
+						DOLOG(logging::ll_info, "server::handler", ses->get_endpoint_name(), "INVALID FIELD(/SN)/MISC");
 						is->iscsiInstSsnFormatErrors++;
 						reason = 0x09;
 					}
@@ -689,7 +689,7 @@ void server::handler()
 						DOLOG(logging::ll_error, "server::handler", endpoint, "internal error, IFR %d not known", ifr);
 					}
 
-					if (reject.has_value() == false) {
+					if (reject.has_value() == false && ifr != IFR_INVALID_SN) {
 						if (pdu) {
 							reject = generate_reject_pdu(*pdu, reason);
 							if (reject.has_value() == false)
