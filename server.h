@@ -43,7 +43,7 @@ private:
 	const std::optional<std::pair<std::string, std::string> > auth;
 
 	std::tuple<iscsi_pdu_bhs *, iscsi_fail_reason, uint64_t>
-		          receive_pdu  (com_client *const cc, session **const s, const std::optional<std::pair<std::string, std::string> > with_chap);
+		          receive_pdu  (com_client *const cc, session *const s, const std::optional<std::pair<std::string, std::string> > with_chap);
 	iscsi_fail_reason push_response(com_client *const cc, session *const s, iscsi_pdu_bhs *const pdu);
 
 public:

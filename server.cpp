@@ -51,13 +51,8 @@ server::~server()
 #endif
 }
 
-std::tuple<iscsi_pdu_bhs *, iscsi_fail_reason, uint64_t> server::receive_pdu(com_client *const cc, session **const ses, const std::optional<std::pair<std::string, std::string> > with_chap)
+std::tuple<iscsi_pdu_bhs *, iscsi_fail_reason, uint64_t> server::receive_pdu(com_client *const cc, session *const ses, const std::optional<std::pair<std::string, std::string> > with_chap)
 {
-	if (*ses == nullptr) {
-		*ses = new session(cc, target_name, digest_chk);
-		(*ses)->set_block_size(s->get_block_size());
-	}
-
 	uint8_t pdu[48] { };
 	if (cc->recv(pdu, sizeof pdu) == false) {
 		DOLOG(logging::ll_info, "server::receive_pdu", cc->get_endpoint_name(), "PDU receive error");
@@ -66,10 +61,10 @@ std::tuple<iscsi_pdu_bhs *, iscsi_fail_reason, uint64_t> server::receive_pdu(com
 
 	uint64_t tx_start = get_micros();
 
-	(*ses)->add_bytes_rx(sizeof pdu);
+	ses->add_bytes_rx(sizeof pdu);
 	is->iscsiSsnRxDataOctets += sizeof pdu;
 
-	iscsi_pdu_bhs bhs(*ses);
+	iscsi_pdu_bhs bhs(ses);
 	if (bhs.set(pdu, sizeof pdu) == false) {
 		DOLOG(logging::ll_debug, "server::receive_pdu", cc->get_endpoint_name(), "BHS validation error");
 		return { nullptr, IFR_INVALID_FIELD, tx_start };
@@ -93,7 +88,7 @@ std::tuple<iscsi_pdu_bhs *, iscsi_fail_reason, uint64_t> server::receive_pdu(com
 	cmd_use_count[opcode]++;
 #endif
 
-	auto handshake_state { (*ses)->get_handshake_state() };
+	auto handshake_state { ses->get_handshake_state() };
 	bool limited_pdus { opcode == iscsi_pdu_bhs::iscsi_bhs_opcode::o_login_req || opcode == iscsi_pdu_bhs::iscsi_bhs_opcode::o_text_req };
 	if (handshake_state != operational && limited_pdus == false)
 	{
@@ -103,33 +98,33 @@ std::tuple<iscsi_pdu_bhs *, iscsi_fail_reason, uint64_t> server::receive_pdu(com
 
 	switch(opcode) {
 		case iscsi_pdu_bhs::iscsi_bhs_opcode::o_login_req:
-			pdu_obj = new iscsi_pdu_login_request(*ses, with_chap);
+			pdu_obj = new iscsi_pdu_login_request(ses, with_chap);
 			has_digest = false;
 			break;
 		case iscsi_pdu_bhs::iscsi_bhs_opcode::o_scsi_cmd:
-			pdu_obj = new iscsi_pdu_scsi_cmd(*ses);
+			pdu_obj = new iscsi_pdu_scsi_cmd(ses);
 			break;
 		case iscsi_pdu_bhs::iscsi_bhs_opcode::o_nop_out:
-			pdu_obj = new iscsi_pdu_nop_out(*ses);
+			pdu_obj = new iscsi_pdu_nop_out(ses);
 			break;
 		case iscsi_pdu_bhs::iscsi_bhs_opcode::o_text_req:
-			pdu_obj = new iscsi_pdu_text_request(*ses);
+			pdu_obj = new iscsi_pdu_text_request(ses);
 			break;
 		case iscsi_pdu_bhs::iscsi_bhs_opcode::o_logout_req:
-			pdu_obj = new iscsi_pdu_logout_request(*ses);
+			pdu_obj = new iscsi_pdu_logout_request(ses);
 			break;
 		case iscsi_pdu_bhs::iscsi_bhs_opcode::o_r2t:
-			pdu_obj = new iscsi_pdu_scsi_r2t(*ses);
+			pdu_obj = new iscsi_pdu_scsi_r2t(ses);
 			break;
 		case iscsi_pdu_bhs::iscsi_bhs_opcode::o_scsi_taskman:
-			pdu_obj = new iscsi_pdu_taskman_request(*ses);
+			pdu_obj = new iscsi_pdu_taskman_request(ses);
 			break;
 		case iscsi_pdu_bhs::iscsi_bhs_opcode::o_scsi_data_out:
-			pdu_obj = new iscsi_pdu_scsi_data_out(*ses);
+			pdu_obj = new iscsi_pdu_scsi_data_out(ses);
 			break;
 		default:
 			DOLOG(logging::ll_error, "server::receive_pdu", cc->get_endpoint_name(), "opcode %02xh not implemented", bhs.get_opcode());
-			pdu_obj = new iscsi_pdu_bhs(*ses);
+			pdu_obj = new iscsi_pdu_bhs(ses);
 			pdu_error = IFR_INVALID_COMMAND;
 			break;
 	}
@@ -144,7 +139,7 @@ std::tuple<iscsi_pdu_bhs *, iscsi_fail_reason, uint64_t> server::receive_pdu(com
 
 		if (ok) {
 			if (auto csn = pdu_obj->get_cmd_sn_opt(); csn.has_value() && pdu_obj->get_I_flag() == false) {
-				auto exp_cmd_sn = (*ses)->get_exp_cmd_sn();
+				auto exp_cmd_sn = ses->get_exp_cmd_sn();
 				if (exp_cmd_sn + MAX_MSG_DEPTH <= csn.value() || csn.value() < exp_cmd_sn) {
 					DOLOG(logging::ll_error, "server::receive_pdu", cc->get_endpoint_name(), "CmdSN (%d) out of range (%d...%d)",
 							csn.value(), exp_cmd_sn, exp_cmd_sn + MAX_MSG_DEPTH);
@@ -157,9 +152,9 @@ std::tuple<iscsi_pdu_bhs *, iscsi_fail_reason, uint64_t> server::receive_pdu(com
 		if (ok) {
 			if (auto csn = pdu_obj->get_cmd_sn_opt(); csn.has_value()) {
 				if (opcode == iscsi_pdu_bhs::iscsi_bhs_opcode::o_login_req)
-					(*ses)->init_cmd_sn(csn.value());
+					ses->init_cmd_sn(csn.value());
 				else
-					(*ses)->ack_cmd_sn(csn.value(), pdu_obj->get_I_flag());
+					ses->ack_cmd_sn(csn.value(), pdu_obj->get_I_flag());
 			}
 		}
 
@@ -199,11 +194,11 @@ std::tuple<iscsi_pdu_bhs *, iscsi_fail_reason, uint64_t> server::receive_pdu(com
 			incoming_crc32c = crc32_0x11EDC6F41(ahs_temp, ahs_len, incoming_crc32c.second);
 			delete [] ahs_temp;
 
-			(*ses)->add_bytes_rx(ahs_len);
+			ses->add_bytes_rx(ahs_len);
 			is->iscsiSsnRxDataOctets += ahs_len;
 		}
 
-		if ((*ses)->get_header_digest() && has_digest) {
+		if (ses->get_header_digest() && has_digest) {
 			uint32_t remote_header_digest = 0;
 
 			if (cc->recv(reinterpret_cast<uint8_t *>(&remote_header_digest), sizeof remote_header_digest) == false) {
@@ -263,10 +258,10 @@ std::tuple<iscsi_pdu_bhs *, iscsi_fail_reason, uint64_t> server::receive_pdu(com
 				incoming_crc32c = crc32_0x11EDC6F41(data_temp, padded_data_length, { });
 			delete [] data_temp;
 
-			(*ses)->add_bytes_rx(padded_data_length);
+			ses->add_bytes_rx(padded_data_length);
 			is->iscsiSsnRxDataOctets += padded_data_length;
 
-			if ((*ses)->get_data_digest() && has_digest) {
+			if (ses->get_data_digest() && has_digest) {
 				uint32_t remote_data_digest = 0;
 
 				if (cc->recv(reinterpret_cast<uint8_t *>(&remote_data_digest), sizeof remote_data_digest) == false) {
@@ -633,13 +628,15 @@ void server::handler()
 			auto           prev_output  = get_millis();
 			unsigned long  busy         = 0;
 			constexpr long interval     = 5000;
-			session       *ses          = nullptr;
+			session       *ses          = new session(cc, target_name, digest_chk);
 			bool           ok           = true;
 			int            fail_counter = 0;
 			auto           block_size   = s->get_block_size();
 
+			ses->set_block_size(block_size);
+
 			do {
-				auto           incoming = receive_pdu(cc, &ses, auth);
+				auto           incoming = receive_pdu(cc, ses, auth);
 				iscsi_pdu_bhs *pdu      = std::get<0>(incoming);
 
 				is->iscsiSsnCmdPDUs++;
