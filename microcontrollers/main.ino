@@ -587,7 +587,9 @@ void setup() {
 	}
 
 	draw_status(5);
+#if defined(ESP32)
   Serial.println(psramInit());
+#endif
 
 	draw_status(6);
 
