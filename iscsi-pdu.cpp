@@ -1168,7 +1168,7 @@ bool iscsi_pdu_text_reply::set(const iscsi_pdu_text_request & reply_to, scsi *co
 		auto reject_pdu = generate_reject_pdu(reply_to, 0x04,
 				reply_to.get_ExpStatSN(),
 				ses->get_exp_cmd_sn(),
-				ses->get_exp_cmd_sn() + MAX_MSG_DEPTH - 1);
+				ses->get_exp_cmd_sn() + MAX_MSG_DEPTH - 1, ses->get_header_digest());
 		if (reject_pdu.has_value() == false)
 			return false;
 		static_assert(sizeof(__text_reply__) == 48);
@@ -1332,7 +1332,7 @@ std::vector<blob_t> iscsi_pdu_taskman_reply::get() const
 
 std::optional<blob_t> generate_reject_pdu(const iscsi_pdu_bhs & about, const std::optional<uint8_t> reason,
 		const std::optional<uint32_t> StatSN, const std::optional<uint32_t> ExpCmdSN,
-		const std::optional<uint32_t> MaxCmdSN)
+		const std::optional<uint32_t> MaxCmdSN, const bool allow_digest)
 {
 	struct __reject__ {
 		uint8_t  b1;
@@ -1393,7 +1393,7 @@ std::optional<blob_t> generate_reject_pdu(const iscsi_pdu_bhs & about, const std
 
 	size_t s = sizeof *reject;
 	assert(s == 48 * 2);
-	blob_t out { duplicate_new(reinterpret_cast<uint8_t *>(reject), s), s };
+	auto out { about.get_helper(reject, reject->problem_pdu, sizeof reject->problem_pdu, allow_digest)[0] };
 	delete reject;
 	return out;
 }

@@ -86,9 +86,6 @@ protected:
 	std::vector<iscsi_pdu_ahs *> ahs_list;
 	std::pair<uint8_t *, size_t> data     { nullptr, 0 };
 
-	// allow_digest: login reply shall not include a digest
-	std::vector<blob_t> get_helper(const void *const header, const uint8_t *const data, const size_t data_len, const bool allow_digest = true) const;
-
 public:
 	iscsi_pdu_bhs(session *const ses);
 	virtual ~iscsi_pdu_bhs();
@@ -132,6 +129,9 @@ public:
 
 	virtual std::optional<iscsi_response_set> get_response(scsi *const sd);
 	virtual std::optional<uint32_t>           get_cmd_sn_opt() const { return { }; }
+
+	// allow_digest: login reply shall not include a digest
+	std::vector<blob_t> get_helper(const void *const header, const uint8_t *const data, const size_t data_len, const bool allow_digest = true) const;
 };
 
 struct iscsi_response_set
@@ -146,7 +146,7 @@ std::optional<std::string> pdu_opcode_to_string(const iscsi_pdu_bhs::iscsi_bhs_o
 
 std::optional<blob_t> generate_reject_pdu(const iscsi_pdu_bhs & about, const std::optional<uint8_t> reason = { },
                 const std::optional<uint32_t> StatSN = { }, const std::optional<uint32_t> ExpCmdSN = { },
-                const std::optional<uint32_t> MaxCmdSN = { });
+                const std::optional<uint32_t> MaxCmdSN = { }, const bool allow_digest = false);
 
 
 class iscsi_pdu_login_request : public iscsi_pdu_bhs  // login request 0x03
