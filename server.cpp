@@ -434,13 +434,14 @@ iscsi_fail_reason server::push_response(com_client *const cc, session *const ses
 
 			if (ifr == IFR_OK) {
 				bool ok = cc->send(blobs.data, blobs.n);
-				if (!ok) {
+				if (ok) {
+					ses->add_bytes_tx(blobs.n);
+					is->iscsiSsnTxDataOctets += blobs.n;
+				}
+				else {
 					ifr = IFR_CONNECTION;
 					DOLOG(logging::ll_info, "server::push_response", cc->get_endpoint_name(), "sending PDU to peer failed (%s)", strerror(errno));
 				}
-
-				ses->add_bytes_tx(blobs.n);
-				is->iscsiSsnTxDataOctets += blobs.n;
 			}
 
 			delete [] blobs.data;
