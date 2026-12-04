@@ -307,9 +307,8 @@ bool iscsi_pdu_login_request::set_data(const std::pair<const uint8_t *, size_t> 
 				if (!ok) {
 					DOLOG(logging::ll_warning, "iscsi_pdu_login_request::set_data", ses->get_endpoint_name(),
 							"Error during SessionType \"%s\"", parts[1].c_str());
+					return false;
 				}
-
-				return ok;
 			}
 			else if (parts[0] == "AuthMethod") {
 				if (chap_state == none) {
@@ -472,7 +471,7 @@ bool iscsi_pdu_login_reply::set(const iscsi_pdu_login_request & reply_to)
 		else if (chap_state == verify_password) {
 			if (ses->get_chap_N() != with_chap.value().first) {
 				ses->set_chap_state(auth_failed);
-				DOLOG(logging::ll_warning, "iscsi_pdu_login_request::set_data", ses->get_endpoint_name(), "password mismatch");
+				DOLOG(logging::ll_warning, "iscsi_pdu_login_request::set_data", ses->get_endpoint_name(), "username mismatch");
 				return false;
 			}
 
@@ -520,7 +519,7 @@ bool iscsi_pdu_login_reply::set(const iscsi_pdu_login_request & reply_to)
 	}
 
 	if (handshake_phase == emit_normal_response) {
-		const std::vector<std::string> kvs {
+		std::vector<std::string> kvs {
 			ses->get_header_digest() ? "HeaderDigest=CRC32C" : "HeaderDigest=None",
 			ses->get_data_digest  () ? "DataDigest=CRC32C"   : "DataDigest=None",
 			"DefaultTime2Wait=2",
@@ -530,6 +529,10 @@ bool iscsi_pdu_login_reply::set(const iscsi_pdu_login_request & reply_to)
 			myformat("MaxBurstLength=%d", MAX_DATA_SEGMENT_SIZE),
 			myformat("MaxRecvDataSegmentLength=%d", MAX_DATA_SEGMENT_SIZE),
 		};
+		if (with_chap.has_value())
+			kvs.push_back("AuthMethod=CHAP");
+		else
+			kvs.push_back("AuthMethod=None");
 		for(const auto & kv : kvs)
 			DOLOG(logging::ll_debug, "iscsi_pdu_login_reply::set", ses->get_endpoint_name(), "send KV \"%s\"", kv.c_str());
 		auto temp = text_array_to_data(kvs);
@@ -556,7 +559,7 @@ bool iscsi_pdu_login_reply::set(const iscsi_pdu_login_request & reply_to)
 	login_reply->datalenM   = login_reply_reply_data.second >>  8;
 	login_reply->datalenL   = login_reply_reply_data.second      ;
 	memcpy(login_reply->ISID, reply_to.get_ISID(), 6);
-	if (reply_to.get_NSG() == 3) {
+	if (NSG == 3) {
 		while(login_reply->TSIH == 0) {
 			if (my_getrandom(&login_reply->TSIH, sizeof login_reply->TSIH) == false) {
 				DOLOG(logging::ll_error, "iscsi_pdu_login_reply::set", ses->get_endpoint_name(), "random generator returned an error");
@@ -569,7 +572,7 @@ bool iscsi_pdu_login_reply::set(const iscsi_pdu_login_request & reply_to)
 	auto cmd_sn = reply_to.get_CmdSN();
 	ses->init_cmd_sn(cmd_sn);
 	login_reply->ExpCmdSN   = my_HTONL(cmd_sn);
-	login_reply->MaxCmdSN   = my_HTONL(cmd_sn);
+	login_reply->MaxCmdSN   = my_HTONL(cmd_sn + (NSG < 3 ? 1 : MAX_MSG_DEPTH));
 
 	return true;
 }
