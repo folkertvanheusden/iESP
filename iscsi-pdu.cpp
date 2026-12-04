@@ -304,8 +304,11 @@ bool iscsi_pdu_login_request::set_data(const std::pair<const uint8_t *, size_t> 
 				else if (parts[1] == "Normal")
 					ok = ses->set_session_type(normal);
 
-				DOLOG(logging::ll_warning, "iscsi_pdu_login_request::set_data", ses->get_endpoint_name(),
+				if (!ok) {
+					DOLOG(logging::ll_warning, "iscsi_pdu_login_request::set_data", ses->get_endpoint_name(),
 							"Error during SessionType \"%s\"", parts[1].c_str());
+				}
+
 				return ok;
 			}
 			else if (parts[0] == "AuthMethod") {
@@ -374,9 +377,8 @@ iscsi_pdu_login_reply::~iscsi_pdu_login_reply()
 
 bool iscsi_pdu_login_reply::set(const iscsi_pdu_login_request & reply_to)
 {
-	bool continue_chap_handshake = false;
-	bool emit_discovery_response = false;
-	int  NSG                     = -1;
+	enum { not_set, continue_chap_handshake, emit_discovery_response, emit_normal_response } handshake_phase = not_set;
+	int  NSG = -1;
 
 	if (ses->get_session_type() == discovery) {
 		if (with_chap.has_value()) {
@@ -384,34 +386,49 @@ bool iscsi_pdu_login_reply::set(const iscsi_pdu_login_request & reply_to)
 			if (ses->get_chap_state() == auth_failed)
 				return false;
 			if (ses->get_chap_state() == auth_success) {
-				emit_discovery_response = true;
+				handshake_phase = emit_discovery_response;
 				NSG = 1;
 			}
 			else {
-				continue_chap_handshake = true;
+				handshake_phase = continue_chap_handshake;
 			}
 		}
 		else {
-			emit_discovery_response = true;
-			NSG = 1;
+			handshake_phase = emit_discovery_response;
+			NSG = reply_to.get_NSG();
 		}
 	}
 	else if (ses->get_session_type() == normal) {
-		NSG = 3;
+		if (with_chap.has_value()) {
+			NSG = 0;  // authentication
+			if (ses->get_chap_state() == auth_failed)
+				return false;
+			if (ses->get_chap_state() == auth_success) {
+				handshake_phase = emit_normal_response;
+				NSG = 3;
+			}
+			else {
+				handshake_phase = continue_chap_handshake;
+			}
+		}
+		else {
+			handshake_phase = emit_normal_response;
+			NSG = 3;
+		}
 	}
 	else {
 		DOLOG(logging::ll_debug, "iscsi_pdu_login_reply::set", ses->get_endpoint_name(), "Invalid mode");
 		return false;
 	}
 
-	assert(emit_discovery_response != true || continue_chap_handshake != true);
+	assert(handshake_phase != not_set);
 	assert(NSG == 0 || NSG == 1 || NSG == 3);
 
-	DOLOG(logging::ll_debug, "iscsi_pdu_login_reply::set", ses->get_endpoint_name(), "%s mode, CSG %d, NSG %d",
+	DOLOG(logging::ll_debug, "iscsi_pdu_login_reply::set", ses->get_endpoint_name(), "%s mode, CSG %d, NSG %d -> %d",
 			ses->get_session_type() == discovery ? "discovery":"normal",
-			reply_to.get_CSG(), reply_to.get_NSG());
+			reply_to.get_CSG(), reply_to.get_NSG(), NSG);
 
-	if (emit_discovery_response == true) {
+	if (handshake_phase == emit_discovery_response) {
 		const std::vector<std::string> kvs {
 			"TargetPortalGroupTag=1",
 			"ErrorRecoveryLevel=0",
@@ -432,11 +449,10 @@ bool iscsi_pdu_login_reply::set(const iscsi_pdu_login_request & reply_to)
 		login_reply_reply_data.first  = temp.first;
 		login_reply_reply_data.second = temp.second;
 	}
-	else if (continue_chap_handshake == true) {
+	else if (handshake_phase == continue_chap_handshake) {
 		DOLOG(logging::ll_debug, "iscsi_pdu_login_reply::set", ses->get_endpoint_name(), "(continue) CHAP handshake");
 		assert(with_chap.has_value());
 
-		bool add_headers { false };
 		std::vector<std::string> kvs;
 		auto chap_state = ses->get_chap_state();
 
@@ -490,7 +506,6 @@ bool iscsi_pdu_login_reply::set(const iscsi_pdu_login_request & reply_to)
 			if (compare_result == true) {  // if CHAP_R is correct
 				ses->set_chap_state(auth_success);
 				DOLOG(logging::ll_debug, "iscsi_pdu_login_request::set_data", ses->get_endpoint_name(), "authentication succeeded");
-				add_headers = true;
 			}
 			else {
 				DOLOG(logging::ll_debug, "iscsi_pdu_login_request::set_data", ses->get_endpoint_name(), "authentication failed");
@@ -502,17 +517,19 @@ bool iscsi_pdu_login_reply::set(const iscsi_pdu_login_request & reply_to)
 			DOLOG(logging::ll_error, "iscsi_pdu_login_reply::set", ses->get_endpoint_name(), "Unexpected state %d", chap_state);
 			return false;
 		}
+	}
 
-		if (add_headers) {
-			kvs.push_back(ses->get_header_digest() ? "HeaderDigest=CRC32C" : "HeaderDigest=None");
-			kvs.push_back(ses->get_data_digest  () ? "DataDigest=CRC32C"   : "DataDigest=None");
-			kvs.push_back("DefaultTime2Wait=2");
-			kvs.push_back("DefaultTime2Retain=20");
-			kvs.push_back("InitialR2T=Yes");
-			kvs.push_back(myformat("FirstBurstLength=%d", MAX_DATA_SEGMENT_SIZE));
-			kvs.push_back(myformat("MaxBurstLength=%d", MAX_DATA_SEGMENT_SIZE));
-			kvs.push_back(myformat("MaxRecvDataSegmentLength=%d", MAX_DATA_SEGMENT_SIZE));
-		}
+	if (handshake_phase == emit_normal_response) {
+		const std::vector<std::string> kvs {
+			ses->get_header_digest() ? "HeaderDigest=CRC32C" : "HeaderDigest=None",
+			ses->get_data_digest  () ? "DataDigest=CRC32C"   : "DataDigest=None",
+			"DefaultTime2Wait=2",
+			"DefaultTime2Retain=20",
+			"InitialR2T=Yes",
+			myformat("FirstBurstLength=%d", MAX_DATA_SEGMENT_SIZE),
+			myformat("MaxBurstLength=%d", MAX_DATA_SEGMENT_SIZE),
+			myformat("MaxRecvDataSegmentLength=%d", MAX_DATA_SEGMENT_SIZE),
+		};
 		for(const auto & kv : kvs)
 			DOLOG(logging::ll_debug, "iscsi_pdu_login_reply::set", ses->get_endpoint_name(), "send KV \"%s\"", kv.c_str());
 		auto temp = text_array_to_data(kvs);
@@ -525,12 +542,13 @@ bool iscsi_pdu_login_reply::set(const iscsi_pdu_login_request & reply_to)
 	set_bits(&login_reply->b1, 6, 1, false);  // filler 0
 	set_bits(&login_reply->b1, 0, 6, o_login_resp);  // opcode
 
-	bool sg_flag = with_chap.has_value() == false || ses->get_chap_state() == auth_success || ses->get_session_type() == discovery;
+	// bool sg_flag = with_chap.has_value() == false || ses->get_chap_state() == auth_success || ses->get_session_type() == discovery;
+	bool sg_flag = reply_to.get_CSG() != NSG;
 	set_bits(&login_reply->b2, 7, 1, sg_flag);  // T
 	set_bits(&login_reply->b2, 6, 1, false);  // C
 	// TODO CSG must come from initiator but NSG is determined by us
-	set_bits(&login_reply->b2, 2, 2, sg_flag ? reply_to.get_CSG() : 0);  // CSG
-	set_bits(&login_reply->b2, 0, 2, sg_flag ? reply_to.get_NSG() : reply_to.get_CSG());  // NSG
+	set_bits(&login_reply->b2, 2, 2, reply_to.get_CSG());  // CSG
+	set_bits(&login_reply->b2, 0, 2, NSG);  // NSG
 
 	login_reply->versionmax = reply_to.get_versionmin();
 	login_reply->versionact = reply_to.get_versionmin();
@@ -1088,14 +1106,20 @@ bool iscsi_pdu_text_request::set(const uint8_t *const in, const size_t n)
 	if (iscsi_pdu_bhs::set(in, n) == false)
 		return false;
 
-	if (get_bits(text_req->b2, 0, 6) || text_req->filler2 || text_req->ahslen)
+	if (get_bits(text_req->b2, 0, 6) || text_req->filler2 || text_req->ahslen) {
+		DOLOG(logging::ll_error, "iscsi_pdu_text_reply::set", ses->get_endpoint_name(), "Invalid reserved fields");
 		return false;
+	}
 
-	if (get_F() && get_C())
+	if (get_F() && get_C()) {
+		DOLOG(logging::ll_error, "iscsi_pdu_text_reply::set", ses->get_endpoint_name(), "Invalid F and C flag combination (both set)");
 		return false;
+	}
 
-	if (get_C() == false && get_TTT() != 0xffffffff)
+	if (get_C() == false && get_TTT() != 0xffffffff) {
+		DOLOG(logging::ll_error, "iscsi_pdu_text_reply::set", ses->get_endpoint_name(), "Invalid TTT and for C not set");
 		return false;
+	}
 
 	return true;
 }
