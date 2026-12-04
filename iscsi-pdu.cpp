@@ -256,12 +256,11 @@ bool iscsi_pdu_login_request::set_data(const std::pair<const uint8_t *, size_t> 
 		return false;
 	}
 
-	auto        handshake_state = ses->get_handshake_state();
-	auto        kvs_in          = data_to_text_array(data.first, data.second);
-	uint32_t    max_burst       = ~0;
-	uint32_t    max_seg_len     = ses->get_max_seg_len();
-	std::string CHAP_N;
-	std::string CHAP_R;
+	auto        chap_state   = ses->get_chap_state();
+	auto        session_type = ses->get_session_type();
+	auto        kvs_in       = data_to_text_array(data.first, data.second);
+	uint32_t    max_burst    = ~0;
+	uint32_t    max_seg_len  = ses->get_max_seg_len();
 	for(const auto & kv: kvs_in) {
 		DOLOG(logging::ll_debug, "iscsi_pdu_login_request::set_data", ses->get_endpoint_name(), "kv %s", kv.c_str());
 
@@ -285,21 +284,38 @@ bool iscsi_pdu_login_request::set_data(const std::pair<const uint8_t *, size_t> 
 				ses->set_header_digest(has_CRC32C(parts[1]));
 			else if (parts[0] == "DataDigest")
 				ses->set_data_digest(has_CRC32C(parts[1]));
-			else if (parts[0] == "CHAP_N")
-				CHAP_N = parts[1];
-			else if (parts[0] == "CHAP_R")
-				CHAP_R = parts[1];
+			else if (parts[0] == "CHAP_N") {
+				if (ses->set_chap_N(parts[1]) == false) {
+					DOLOG(logging::ll_warning, "iscsi_pdu_login_request::set_data", ses->get_endpoint_name(),
+							"CHAP_N was already set");
+				}
+			}
+			else if (parts[0] == "CHAP_R") {
+				if (ses->set_chap_R(parts[1]) == false) {
+					DOLOG(logging::ll_warning, "iscsi_pdu_login_request::set_data", ses->get_endpoint_name(),
+							"CHAP_R was already set");
+				}
+			}
 			else if (parts[0] == "SessionType") {
+				bool ok = false;
+
 				if (parts[1] == "Discovery")
-					ses->set_handshake_state(discovery);
+					ok = ses->set_session_type(discovery);
+				else if (parts[1] == "Normal")
+					ok = ses->set_session_type(normal);
+
+				DOLOG(logging::ll_warning, "iscsi_pdu_login_request::set_data", ses->get_endpoint_name(),
+							"Error during SessionType \"%s\"", parts[1].c_str());
+				return ok;
 			}
 			else if (parts[0] == "AuthMethod") {
-				if (handshake_state == select_auth_type && ses->get_handshake_state() != discovery) {
+				if (chap_state == none) {
 					bool has_chap { has_CHAP(parts[1]) };
 					if (with_chap.has_value() && has_chap == false) {
 						DOLOG(logging::ll_warning, "iscsi_pdu_login_request::set_data", ses->get_endpoint_name(), "No AuthMethod with CHAP");
 						return false;
 					}
+					ses->set_chap_state(select_auth_type);
 				}
 			}
 		}
@@ -313,51 +329,6 @@ bool iscsi_pdu_login_request::set_data(const std::pair<const uint8_t *, size_t> 
 
 	if (max_seg_len == 0 || max_burst == 0) {
 		DOLOG(logging::ll_warning, "iscsi_pdu_login_request::set_data", ses->get_endpoint_name(), "MaxRecvDataSegmentLength (%d) and FirstBurstLength/MaxBurstLength (%d) must be > 0", max_seg_len, max_burst);
-		return false;
-	}
-
-	if (handshake_state == verify_password) {
-		if (CHAP_N != with_chap.value().first) {
-			ses->set_handshake_state(auth_failed);
-			DOLOG(logging::ll_warning, "iscsi_pdu_login_request::set_data", ses->get_endpoint_name(), "password mismatch");
-			return false;
-		}
-
-		if (CHAP_R.size() != 34 || CHAP_R.substr(0, 2) != "0x") {
-			ses->set_handshake_state(auth_failed);
-			DOLOG(logging::ll_warning, "iscsi_pdu_login_request::set_data", ses->get_endpoint_name(), "CHAP_R is garbage");
-			return false;
-		}
-
-		auto hextoval { [](int c) { return c > '9' ? c - 'a' + 10: (c - '0'); } };
-
-		uint8_t *input = from_hex(CHAP_R.substr(2));
-
-		std::string CHAP_C { ses->get_chap_C().substr(2) };
-		size_t   chap_c_len { CHAP_C.size() / 2 };
-		uint8_t *chap_c_bin { from_hex(ses->get_chap_C().substr(2)) };
-
-		size_t compare_input_length = 1 + with_chap.value().second.size() + chap_c_len;
-		uint8_t *compare_input = new uint8_t[compare_input_length]();
-		compare_input[0] = ses->get_chap_I();
-		memcpy(&compare_input[1], with_chap.value().second.c_str(), with_chap.value().second.size());
-		memcpy(&compare_input[1 + with_chap.value().second.size()], chap_c_bin, chap_c_len);
-		uint8_t md5_digest_to_compare[16] { 0xff };  // initialized with 0xff so not to be equal to input in any case
-		calc_md5(compare_input, compare_input_length, md5_digest_to_compare);
-		bool compare_result { memcmp(input, md5_digest_to_compare, 16) == 0 };
-		delete [] compare_input;
-		delete [] chap_c_bin;
-		delete [] input;
-
-		if (compare_result == true) {  // if CHAP_R is correct
-			ses->set_handshake_state(auth_success);
-			DOLOG(logging::ll_debug, "iscsi_pdu_login_request::set_data", ses->get_endpoint_name(), "authentication succeeded");
-			return true;
-		}
-
-		DOLOG(logging::ll_debug, "iscsi_pdu_login_request::set_data", ses->get_endpoint_name(), "authentication failed");
-
-		ses->set_handshake_state(auth_failed);
 		return false;
 	}
 
@@ -403,11 +374,44 @@ iscsi_pdu_login_reply::~iscsi_pdu_login_reply()
 
 bool iscsi_pdu_login_reply::set(const iscsi_pdu_login_request & reply_to)
 {
-	int NSG = 0;
+	bool continue_chap_handshake = false;
+	bool emit_discovery_response = false;
+	int  NSG                     = -1;
 
-	if (ses->get_handshake_state() == discovery) {
-		DOLOG(logging::ll_debug, "iscsi_pdu_login_reply::set", ses->get_endpoint_name(), "discovery mode, CSG %d, NSG %d", reply_to.get_CSG(), reply_to.get_NSG());
+	if (ses->get_session_type() == discovery) {
+		if (with_chap.has_value()) {
+			NSG = 0;  // authentication
+			if (ses->get_chap_state() == auth_failed)
+				return false;
+			if (ses->get_chap_state() == auth_success) {
+				emit_discovery_response = true;
+				NSG = 1;
+			}
+			else {
+				continue_chap_handshake = true;
+			}
+		}
+		else {
+			emit_discovery_response = true;
+			NSG = 1;
+		}
+	}
+	else if (ses->get_session_type() == normal) {
+		NSG = 3;
+	}
+	else {
+		DOLOG(logging::ll_debug, "iscsi_pdu_login_reply::set", ses->get_endpoint_name(), "Invalid mode");
+		return false;
+	}
 
+	assert(emit_discovery_response != true || continue_chap_handshake != true);
+	assert(NSG == 0 || NSG == 1 || NSG == 3);
+
+	DOLOG(logging::ll_debug, "iscsi_pdu_login_reply::set", ses->get_endpoint_name(), "%s mode, CSG %d, NSG %d",
+			ses->get_session_type() == discovery ? "discovery":"normal",
+			reply_to.get_CSG(), reply_to.get_NSG());
+
+	if (emit_discovery_response == true) {
 		const std::vector<std::string> kvs {
 			"TargetPortalGroupTag=1",
 			"ErrorRecoveryLevel=0",
@@ -427,57 +431,78 @@ bool iscsi_pdu_login_reply::set(const iscsi_pdu_login_request & reply_to)
 		auto temp = text_array_to_data(kvs);
 		login_reply_reply_data.first  = temp.first;
 		login_reply_reply_data.second = temp.second;
-
-		NSG = 3;
 	}
-	else {
-		DOLOG(logging::ll_debug, "iscsi_pdu_login_reply::set", ses->get_endpoint_name(), "login mode, CSG %d, NSG %d", reply_to.get_CSG(), reply_to.get_NSG());
-
-		NSG = 0;
+	else if (continue_chap_handshake == true) {
+		DOLOG(logging::ll_debug, "iscsi_pdu_login_reply::set", ses->get_endpoint_name(), "(continue) CHAP handshake");
+		assert(with_chap.has_value());
 
 		bool add_headers { false };
 		std::vector<std::string> kvs;
-		if (with_chap.has_value()) {
-			auto handshake_state = ses->get_handshake_state();
+		auto chap_state = ses->get_chap_state();
 
-			if (handshake_state == select_auth_type) {
-				DOLOG(logging::ll_debug, "iscsi_pdu_login_reply::set", ses->get_endpoint_name(), "return CHAP request");
-				kvs.push_back("AuthMethod=CHAP");
-				ses->set_handshake_state(reply_with_chap_r);
-			}
-			else if (handshake_state == reply_with_chap_r) {
-				kvs.push_back("CHAP_A=5");  // MD5
-				kvs.push_back(myformat("CHAP_I=%d", ses->get_chap_I()));
-				kvs.push_back("CHAP_C=" + ses->get_chap_C());
-				ses->set_handshake_state(verify_password);
-			}
-			else if (handshake_state == auth_success) {
-				NSG = 1;
-				ses->set_handshake_state(operational);
-			}
-			else if (handshake_state == auth_failed) {
+		if (chap_state == select_auth_type) {
+			DOLOG(logging::ll_debug, "iscsi_pdu_login_reply::set", ses->get_endpoint_name(), "return CHAP request");
+			kvs.push_back("AuthMethod=CHAP");
+			ses->set_chap_state(reply_with_chap_r);
+		}
+		else if (chap_state == reply_with_chap_r) {
+			kvs.push_back("CHAP_A=5");  // MD5
+			kvs.push_back(myformat("CHAP_I=%d", ses->get_chap_I()));
+			kvs.push_back("CHAP_C=" + ses->get_chap_C());
+			ses->set_chap_state(verify_password);
+		}
+		else if (chap_state == auth_failed)
+			return false;
+		else if (chap_state == verify_password) {
+			if (ses->get_chap_N() != with_chap.value().first) {
+				ses->set_chap_state(auth_failed);
+				DOLOG(logging::ll_warning, "iscsi_pdu_login_request::set_data", ses->get_endpoint_name(), "password mismatch");
 				return false;
 			}
-			else if (handshake_state == operational) {
+
+			std::string CHAP_R { ses->get_chap_R() };
+			if (CHAP_R.size() != 34 || CHAP_R.substr(0, 2) != "0x") {
+				ses->set_chap_state(auth_failed);
+				DOLOG(logging::ll_warning, "iscsi_pdu_login_request::set_data", ses->get_endpoint_name(), "CHAP_R is garbage");
+				return false;
+			}
+
+			auto hextoval { [](int c) { return c > '9' ? c - 'a' + 10: (c - '0'); } };
+
+			uint8_t *input = from_hex(CHAP_R.substr(2));
+
+			std::string CHAP_C { ses->get_chap_C().substr(2) };
+			size_t   chap_c_len { CHAP_C.size() / 2 };
+			uint8_t *chap_c_bin { from_hex(ses->get_chap_C().substr(2)) };
+
+			size_t compare_input_length = 1 + with_chap.value().second.size() + chap_c_len;
+			uint8_t *compare_input = new uint8_t[compare_input_length]();
+			compare_input[0] = ses->get_chap_I();
+			memcpy(&compare_input[1], with_chap.value().second.c_str(), with_chap.value().second.size());
+			memcpy(&compare_input[1 + with_chap.value().second.size()], chap_c_bin, chap_c_len);
+			uint8_t md5_digest_to_compare[16] { 0xff };  // initialized with 0xff so not to be equal to input in any case
+			calc_md5(compare_input, compare_input_length, md5_digest_to_compare);
+			bool compare_result { memcmp(input, md5_digest_to_compare, 16) == 0 };
+			delete [] compare_input;
+			delete [] chap_c_bin;
+			delete [] input;
+
+			if (compare_result == true) {  // if CHAP_R is correct
+				ses->set_chap_state(auth_success);
+				DOLOG(logging::ll_debug, "iscsi_pdu_login_request::set_data", ses->get_endpoint_name(), "authentication succeeded");
 				add_headers = true;
-				NSG = 3;
 			}
 			else {
-				DOLOG(logging::ll_error, "iscsi_pdu_login_reply::set", ses->get_endpoint_name(), "Unexpected state %d", handshake_state);
+				DOLOG(logging::ll_debug, "iscsi_pdu_login_request::set_data", ses->get_endpoint_name(), "authentication failed");
+				ses->set_chap_state(auth_failed);
 				return false;
 			}
 		}
 		else {
-			if (ses->get_handshake_state() == select_auth_type) {
-				ses->set_handshake_state(operational);  // finished handshake
-				kvs.push_back("AuthMethod=none");
-				NSG = 1;
-			}
-			else {
-				add_headers = true;
-				NSG = 3;
-			}
+			DOLOG(logging::ll_error, "iscsi_pdu_login_reply::set", ses->get_endpoint_name(), "Unexpected state %d", chap_state);
+			return false;
 		}
+
 		if (add_headers) {
 			kvs.push_back(ses->get_header_digest() ? "HeaderDigest=CRC32C" : "HeaderDigest=None");
 			kvs.push_back(ses->get_data_digest  () ? "DataDigest=CRC32C"   : "DataDigest=None");
@@ -500,11 +525,12 @@ bool iscsi_pdu_login_reply::set(const iscsi_pdu_login_request & reply_to)
 	set_bits(&login_reply->b1, 6, 1, false);  // filler 0
 	set_bits(&login_reply->b1, 0, 6, o_login_resp);  // opcode
 
-	bool sg_flag = with_chap.has_value() == false || ses->get_handshake_state() == operational || ses->get_handshake_state() == discovery;
+	bool sg_flag = with_chap.has_value() == false || ses->get_chap_state() == auth_success || ses->get_session_type() == discovery;
 	set_bits(&login_reply->b2, 7, 1, sg_flag);  // T
 	set_bits(&login_reply->b2, 6, 1, false);  // C
+	// TODO CSG must come from initiator but NSG is determined by us
 	set_bits(&login_reply->b2, 2, 2, sg_flag ? reply_to.get_CSG() : 0);  // CSG
-	set_bits(&login_reply->b2, 0, 2, NSG);  // NSG
+	set_bits(&login_reply->b2, 0, 2, sg_flag ? reply_to.get_NSG() : reply_to.get_CSG());  // NSG
 
 	login_reply->versionmax = reply_to.get_versionmin();
 	login_reply->versionact = reply_to.get_versionmin();

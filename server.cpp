@@ -88,9 +88,8 @@ std::tuple<iscsi_pdu_bhs *, iscsi_fail_reason, uint64_t> server::receive_pdu(com
 	cmd_use_count[opcode]++;
 #endif
 
-	auto handshake_state { ses->get_handshake_state() };
 	bool limited_pdus { opcode == iscsi_pdu_bhs::iscsi_bhs_opcode::o_login_req || opcode == iscsi_pdu_bhs::iscsi_bhs_opcode::o_text_req };
-	if (handshake_state != operational && limited_pdus == false)
+	if (ses->get_session_type() != normal && limited_pdus == false)
 	{
 		DOLOG(logging::ll_debug, "server::receive_pdu", cc->get_endpoint_name(), "invalid PDU when not in operational mode (opcode: %02x)", opcode);
 		return { nullptr, IFR_MISC, 0 };
@@ -727,7 +726,7 @@ void server::handler()
 					}
 				}
 
-				if (ses->get_handshake_state() == auth_failed) {
+				if (ses->get_chap_state() == auth_failed) {
 					DOLOG(logging::ll_debug, "server::handler", endpoint, "auth failed");
 					ok = false;
 				}
