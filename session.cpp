@@ -126,7 +126,7 @@ uint32_t session::get_exp_cmd_sn() const
 bool session::set_session_type(const session_type_t new_type)
 {
 	if (session_type != unknown)
-		return false;
+		return session_type == new_type;
 	session_type = new_type;
 	return true;
 }
@@ -136,6 +136,7 @@ bool session::set_chap_N(const std::string & N)
 	if (chap_N.has_value())
 		return false;
 	chap_N = N;
+	return true;
 }
 
 bool session::set_chap_R(const std::string & R)
@@ -143,4 +144,5 @@ bool session::set_chap_R(const std::string & R)
 	if (chap_R.has_value())
 		return false;
 	chap_R = R;
+	return true;
 }
