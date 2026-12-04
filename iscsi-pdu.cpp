@@ -390,6 +390,8 @@ bool iscsi_pdu_login_reply::set(const iscsi_pdu_login_request & reply_to)
 			}
 			else {
 				handshake_phase = continue_chap_handshake;
+				if (ses->get_chap_state() == none)
+					ses->set_chap_state(select_auth_type);
 			}
 		}
 		else {
@@ -516,6 +518,12 @@ bool iscsi_pdu_login_reply::set(const iscsi_pdu_login_request & reply_to)
 			DOLOG(logging::ll_error, "iscsi_pdu_login_reply::set", ses->get_endpoint_name(), "Unexpected state %d", chap_state);
 			return false;
 		}
+
+		for(const auto & kv : kvs)
+			DOLOG(logging::ll_debug, "iscsi_pdu_login_reply::set", ses->get_endpoint_name(), "send KV \"%s\"", kv.c_str());
+		auto temp = text_array_to_data(kvs);
+		login_reply_reply_data.first  = temp.first;
+		login_reply_reply_data.second = temp.second;
 	}
 
 	if (handshake_phase == emit_normal_response) {
