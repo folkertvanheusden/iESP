@@ -378,6 +378,7 @@ bool iscsi_pdu_login_reply::set(const iscsi_pdu_login_request & reply_to)
 {
 	enum { not_set, continue_chap_handshake, emit_discovery_response, emit_normal_response } handshake_phase = not_set;
 	int  NSG = -1;
+	bool T   = false;
 
 	if (ses->get_session_type() == discovery) {
 		if (with_chap.has_value()) {
@@ -387,6 +388,7 @@ bool iscsi_pdu_login_reply::set(const iscsi_pdu_login_request & reply_to)
 			if (ses->get_chap_state() == auth_success) {
 				handshake_phase = emit_discovery_response;
 				NSG = 1;
+				T   = true;
 			}
 			else {
 				handshake_phase = continue_chap_handshake;
@@ -407,6 +409,7 @@ bool iscsi_pdu_login_reply::set(const iscsi_pdu_login_request & reply_to)
 			if (ses->get_chap_state() == auth_success) {
 				handshake_phase = emit_normal_response;
 				NSG = 3;
+				T   = true;
 			}
 			else {
 				handshake_phase = continue_chap_handshake;
@@ -415,6 +418,7 @@ bool iscsi_pdu_login_reply::set(const iscsi_pdu_login_request & reply_to)
 		else {
 			handshake_phase = emit_normal_response;
 			NSG = 3;
+			T   = true;
 		}
 	}
 	else {
@@ -553,9 +557,7 @@ bool iscsi_pdu_login_reply::set(const iscsi_pdu_login_request & reply_to)
 	set_bits(&login_reply->b1, 6, 1, false);  // filler 0
 	set_bits(&login_reply->b1, 0, 6, o_login_resp);  // opcode
 
-	// bool sg_flag = with_chap.has_value() == false || ses->get_chap_state() == auth_success || ses->get_session_type() == discovery;
-	bool sg_flag = reply_to.get_CSG() != NSG;
-	set_bits(&login_reply->b2, 7, 1, sg_flag);  // T
+	set_bits(&login_reply->b2, 7, 1, T);  // T
 	set_bits(&login_reply->b2, 6, 1, false);  // C
 	// TODO CSG must come from initiator but NSG is determined by us
 	set_bits(&login_reply->b2, 2, 2, reply_to.get_CSG());  // CSG
