@@ -90,15 +90,9 @@ uint8_t *backend_cache::duplicate_block(const uint8_t *const p, const size_t s)
 bool backend_cache::write(const uint64_t block_nr, const uint32_t n_blocks, const uint8_t *const data)
 {
 	std::unique_lock<std::mutex> lck(cache_lock);
-	auto block_size = get_block_size();
 	auto rc         = parent->write(block_nr, n_blocks, data);
-	if (rc == true) {
-		for(uint32_t i=0; i<n_blocks; i++)
-			c->put(block_nr + i, duplicate_block(&data[i * block_size], block_size));
-		return true;
-	}
 	invalidate_range(block_nr, n_blocks);
-	return false;
+	return rc;
 }
 
 bool backend_cache::trim(const uint64_t block_nr, const uint32_t n_blocks)
