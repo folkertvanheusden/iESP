@@ -377,23 +377,24 @@ iscsi_pdu_login_reply::~iscsi_pdu_login_reply()
 bool iscsi_pdu_login_reply::set(const iscsi_pdu_login_request & reply_to)
 {
 	enum { not_set, continue_chap_handshake, emit_discovery_response, emit_normal_response } handshake_phase = not_set;
-	int  NSG = -1;
-	bool T   = false;
+	int  CSG = reply_to.get_CSG();
+	int  NSG = reply_to.get_NSG();
+	bool T   = NSG != CSG;
 
 	if (ses->get_session_type() == discovery) {
 		DOLOG(logging::ll_debug, "iscsi_pdu_login_reply::set", ses->get_endpoint_name(), "discovery mode");
 		if (with_chap.has_value()) {
 			DOLOG(logging::ll_debug, "iscsi_pdu_login_reply::set", ses->get_endpoint_name(), "with chap");
-			NSG = 0;  // authentication
-			if (ses->get_chap_state() == auth_failed)
+			if (ses->get_chap_state() == auth_failed) {
+				T = false;
 				return false;
+			}
 			if (ses->get_chap_state() == auth_success) {
 				handshake_phase = emit_discovery_response;
-				NSG = 1;
-				T   = true;
 			}
 			else {
 				handshake_phase = continue_chap_handshake;
+				T = false;
 				if (ses->get_chap_state() == none)
 					ses->set_chap_state(select_auth_type);
 			}
@@ -401,47 +402,43 @@ bool iscsi_pdu_login_reply::set(const iscsi_pdu_login_request & reply_to)
 		else {
 			DOLOG(logging::ll_debug, "iscsi_pdu_login_reply::set", ses->get_endpoint_name(), "no chap");
 			handshake_phase = emit_discovery_response;
-			NSG = reply_to.get_NSG();
-			T   = true;
-			if (NSG == 3)
-				ses->set_chap_state(auth_success);
+			ses->set_chap_state(auth_success);
 		}
 	}
 	else if (ses->get_session_type() == normal) {
 		DOLOG(logging::ll_debug, "iscsi_pdu_login_reply::set", ses->get_endpoint_name(), "normal mode");
 		if (with_chap.has_value()) {
 			DOLOG(logging::ll_debug, "iscsi_pdu_login_reply::set", ses->get_endpoint_name(), "with chap");
-			NSG = 0;  // authentication
-			if (ses->get_chap_state() == auth_failed)
+			if (ses->get_chap_state() == auth_failed) {
+				T = false;
 				return false;
+			}
 			if (ses->get_chap_state() == auth_success) {
 				handshake_phase = emit_normal_response;
-				NSG = 3;
-				T   = true;
 			}
 			else {
 				handshake_phase = continue_chap_handshake;
+				T = false;
 			}
 		}
 		else {
 			DOLOG(logging::ll_debug, "iscsi_pdu_login_reply::set", ses->get_endpoint_name(), "no chap");
 			handshake_phase = emit_normal_response;
-			NSG = 3;
-			T   = true;
 			ses->set_chap_state(auth_success);
 		}
 	}
 	else {
 		DOLOG(logging::ll_debug, "iscsi_pdu_login_reply::set", ses->get_endpoint_name(), "Invalid mode");
+		T = false;
 		return false;
 	}
 
 	assert(handshake_phase != not_set);
 	assert(NSG == 0 || NSG == 1 || NSG == 3);
 
-	DOLOG(logging::ll_debug, "iscsi_pdu_login_reply::set", ses->get_endpoint_name(), "%s mode, CSG %d, NSG %d -> %d",
+	DOLOG(logging::ll_debug, "iscsi_pdu_login_reply::set", ses->get_endpoint_name(), "%s mode, CSG %d, NSG %d -> %s",
 			ses->get_session_type() == discovery ? "discovery":"normal",
-			reply_to.get_CSG(), reply_to.get_NSG(), NSG);
+			reply_to.get_CSG(), reply_to.get_NSG(), T ? "true" : "false");
 
 	if (handshake_phase == emit_discovery_response) {
 		const std::vector<std::string> kvs {
@@ -568,9 +565,8 @@ bool iscsi_pdu_login_reply::set(const iscsi_pdu_login_request & reply_to)
 
 	set_bits(&login_reply->b2, 7, 1, T);  // T
 	set_bits(&login_reply->b2, 6, 1, false);  // C
-	// TODO CSG must come from initiator but NSG is determined by us
-	set_bits(&login_reply->b2, 2, 2, reply_to.get_CSG());  // CSG
-	set_bits(&login_reply->b2, 0, 2, NSG);  // NSG
+	set_bits(&login_reply->b2, 2, 2, CSG);
+	set_bits(&login_reply->b2, 0, 2, NSG);
 
 	login_reply->versionmax = reply_to.get_versionmin();
 	login_reply->versionact = reply_to.get_versionmin();
@@ -587,7 +583,7 @@ bool iscsi_pdu_login_reply::set(const iscsi_pdu_login_request & reply_to)
 		}
 	}
 	login_reply->Itasktag   = reply_to.get_Itasktag();
-	login_reply->StatSN     = my_HTONL(reply_to.get_CSG() == 0 ? 0 : 1);
+	login_reply->StatSN     = my_HTONL(CSG == 0 ? 0 : 1);
 	auto cmd_sn = reply_to.get_CmdSN();
 	ses->init_cmd_sn(cmd_sn);
 	login_reply->ExpCmdSN   = my_HTONL(cmd_sn);
