@@ -1228,8 +1228,8 @@ bool iscsi_pdu_text_reply::set(const iscsi_pdu_text_request & reply_to, scsi *co
 		text_reply->TTT        = 0xffffffff;  // because F=1
 		text_reply->Itasktag   = reply_to.get_Itasktag();
 		text_reply->StatSN     = my_HTONL(reply_to.get_ExpStatSN());
-		text_reply->ExpCmdSN   = my_HTONL(reply_to.get_CmdSN() + 1);
-		text_reply->MaxCmdSN   = my_HTONL(reply_to.get_CmdSN() + MAX_MSG_DEPTH);
+		text_reply->ExpCmdSN   = my_HTONL(ses->get_exp_cmd_sn());
+		text_reply->MaxCmdSN   = my_HTONL(ses->get_exp_cmd_sn() + MAX_MSG_DEPTH - 1);
 	}
 	else if (send_targets == INVALID_VALUE) {
 		DOLOG(logging::ll_info, "iscsi_pdu_text_reply::set", ses->get_endpoint_name(), "text request, sending REJECT/PROTOCOL_ERROR");
