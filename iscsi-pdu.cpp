@@ -381,7 +381,9 @@ bool iscsi_pdu_login_reply::set(const iscsi_pdu_login_request & reply_to)
 	bool T   = false;
 
 	if (ses->get_session_type() == discovery) {
+		DOLOG(logging::ll_debug, "iscsi_pdu_login_reply::set", ses->get_endpoint_name(), "discovery mode");
 		if (with_chap.has_value()) {
+			DOLOG(logging::ll_debug, "iscsi_pdu_login_reply::set", ses->get_endpoint_name(), "with chap");
 			NSG = 0;  // authentication
 			if (ses->get_chap_state() == auth_failed)
 				return false;
@@ -397,12 +399,16 @@ bool iscsi_pdu_login_reply::set(const iscsi_pdu_login_request & reply_to)
 			}
 		}
 		else {
+			DOLOG(logging::ll_debug, "iscsi_pdu_login_reply::set", ses->get_endpoint_name(), "no chap");
 			handshake_phase = emit_discovery_response;
 			NSG = reply_to.get_NSG();
+			T   = true;
 		}
 	}
 	else if (ses->get_session_type() == normal) {
+		DOLOG(logging::ll_debug, "iscsi_pdu_login_reply::set", ses->get_endpoint_name(), "normal mode");
 		if (with_chap.has_value()) {
+			DOLOG(logging::ll_debug, "iscsi_pdu_login_reply::set", ses->get_endpoint_name(), "with chap");
 			NSG = 0;  // authentication
 			if (ses->get_chap_state() == auth_failed)
 				return false;
@@ -416,6 +422,7 @@ bool iscsi_pdu_login_reply::set(const iscsi_pdu_login_request & reply_to)
 			}
 		}
 		else {
+			DOLOG(logging::ll_debug, "iscsi_pdu_login_reply::set", ses->get_endpoint_name(), "no chap");
 			handshake_phase = emit_normal_response;
 			NSG = 3;
 			T   = true;
@@ -529,8 +536,7 @@ bool iscsi_pdu_login_reply::set(const iscsi_pdu_login_request & reply_to)
 		login_reply_reply_data.first  = temp.first;
 		login_reply_reply_data.second = temp.second;
 	}
-
-	if (handshake_phase == emit_normal_response) {
+	else if (handshake_phase == emit_normal_response) {
 		std::vector<std::string> kvs {
 			ses->get_header_digest() ? "HeaderDigest=CRC32C" : "HeaderDigest=None",
 			ses->get_data_digest  () ? "DataDigest=CRC32C"   : "DataDigest=None",
