@@ -403,6 +403,8 @@ bool iscsi_pdu_login_reply::set(const iscsi_pdu_login_request & reply_to)
 			handshake_phase = emit_discovery_response;
 			NSG = reply_to.get_NSG();
 			T   = true;
+			if (NSG == 3)
+				ses->set_chap_state(auth_success);
 		}
 	}
 	else if (ses->get_session_type() == normal) {
@@ -426,6 +428,7 @@ bool iscsi_pdu_login_reply::set(const iscsi_pdu_login_request & reply_to)
 			handshake_phase = emit_normal_response;
 			NSG = 3;
 			T   = true;
+			ses->set_chap_state(auth_success);
 		}
 	}
 	else {

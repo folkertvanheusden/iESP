@@ -89,7 +89,7 @@ std::tuple<iscsi_pdu_bhs *, iscsi_fail_reason, uint64_t> server::receive_pdu(com
 #endif
 
 	bool limited_pdus { opcode == iscsi_pdu_bhs::iscsi_bhs_opcode::o_login_req || opcode == iscsi_pdu_bhs::iscsi_bhs_opcode::o_text_req };
-	if (ses->get_session_type() != normal && limited_pdus == false)
+	if (ses->get_chap_state() != auth_success && limited_pdus == false)
 	{
 		DOLOG(logging::ll_debug, "server::receive_pdu", cc->get_endpoint_name(), "invalid PDU when not in operational mode (opcode: %02x)", opcode);
 		return { nullptr, IFR_MISC, 0 };
