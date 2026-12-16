@@ -22,6 +22,13 @@ enum residual { iSR_OVERFLOW, iSR_UNDERFLOW, iSR_OK };  // iSR: iS(CSI) Residual
 
 enum iscsi_fail_reason { IFR_OK, IFR_CONNECTION, IFR_INVALID_FIELD, IFR_DIGEST, IFR_IO_ERROR, IFR_MISC, IFR_INVALID_COMMAND, IFR_LOCKING_ISSUE, IFR_INVALID_SN };
 
+static const char *const csg_nsg_to_text[] {
+	"SecurityNegotiation",
+	"LoginOperationalNegotiation",
+	"invalid",
+	"FullFeaturePhase"
+};
+
 typedef struct {
 	uint8_t *data;
 	size_t n;
