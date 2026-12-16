@@ -435,16 +435,17 @@ bool iscsi_pdu_login_reply::set(const iscsi_pdu_login_request & reply_to)
 	assert(handshake_phase != not_set);
 	assert(NSG == 0 || NSG == 1 || NSG == 3);
 
-	DOLOG(logging::ll_debug, "iscsi_pdu_login_reply::set", ses->get_endpoint_name(), "%s mode, CSG %d, NSG %d -> %s",
+	DOLOG(logging::ll_debug, "iscsi_pdu_login_reply::set", ses->get_endpoint_name(), "%s mode, CSG %d (%s), NSG %d (%s) -> %s",
 			ses->get_session_type() == discovery ? "discovery":"normal",
-			reply_to.get_CSG(), reply_to.get_NSG(), T ? "true" : "false");
+			reply_to.get_CSG(), csg_nsg_to_text[reply_to.get_CSG()], reply_to.get_NSG(), csg_nsg_to_text[reply_to.get_NSG()],
+			T ? "true" : "false");
 
 	if (handshake_phase == emit_discovery_response) {
 		DOLOG(logging::ll_debug, "iscsi_pdu_login_reply::set", ses->get_endpoint_name(), "emit discovery response");
 
 		std::pair<uint8_t *, size_t> temp {};
 
-		if (with_chap.has_value() == true) {
+		if (CSG != 3) {
 			std::vector<std::string> kvs {
 				"TargetPortalGroupTag=1",
 			};
@@ -542,23 +543,29 @@ bool iscsi_pdu_login_reply::set(const iscsi_pdu_login_request & reply_to)
 		login_reply_reply_data.second = temp.second;
 	}
 	else if (handshake_phase == emit_normal_response) {
-		std::vector<std::string> kvs {
-			ses->get_header_digest() ? "HeaderDigest=CRC32C" : "HeaderDigest=None",
-			ses->get_data_digest  () ? "DataDigest=CRC32C"   : "DataDigest=None",
-			"DefaultTime2Wait=2",
-			"DefaultTime2Retain=20",
-			"InitialR2T=Yes",
-			myformat("FirstBurstLength=%d", MAX_DATA_SEGMENT_SIZE),
-			myformat("MaxBurstLength=%d", MAX_DATA_SEGMENT_SIZE),
-			myformat("MaxRecvDataSegmentLength=%d", MAX_DATA_SEGMENT_SIZE),
-		};
-		if (with_chap.has_value())
-			kvs.push_back("AuthMethod=CHAP");
-		else
-			kvs.push_back("AuthMethod=None");
-		for(const auto & kv : kvs)
-			DOLOG(logging::ll_debug, "iscsi_pdu_login_reply::set", ses->get_endpoint_name(), "send KV \"%s\"", kv.c_str());
-		auto temp = text_array_to_data(kvs);
+		std::pair<uint8_t *, size_t> temp {};
+
+		if (CSG == 3) {
+			std::vector<std::string> kvs {
+				ses->get_header_digest() ? "HeaderDigest=CRC32C" : "HeaderDigest=None",
+				ses->get_data_digest  () ? "DataDigest=CRC32C"   : "DataDigest=None",
+				"DefaultTime2Wait=2",
+				"DefaultTime2Retain=20",
+				"InitialR2T=Yes",
+				myformat("FirstBurstLength=%d", MAX_DATA_SEGMENT_SIZE),
+				myformat("MaxBurstLength=%d", MAX_DATA_SEGMENT_SIZE),
+				myformat("MaxRecvDataSegmentLength=%d", MAX_DATA_SEGMENT_SIZE),
+			};
+			if (with_chap.has_value())
+				kvs.push_back("AuthMethod=CHAP");
+			else
+				kvs.push_back("AuthMethod=None");
+			temp = text_array_to_data(kvs);
+		}
+		else {
+			std::vector<std::string> kvs { };
+			temp = text_array_to_data(kvs);
+		}
 		login_reply_reply_data.first  = temp.first;
 		login_reply_reply_data.second = temp.second;
 	}
