@@ -256,7 +256,6 @@ bool iscsi_pdu_login_request::set_data(const std::pair<const uint8_t *, size_t> 
 		return false;
 	}
 
-	auto        chap_state   = ses->get_chap_state();
 	auto        session_type = ses->get_session_type();
 	auto        kvs_in       = data_to_text_array(data.first, data.second);
 	uint32_t    max_burst    = ~0;
@@ -311,7 +310,7 @@ bool iscsi_pdu_login_request::set_data(const std::pair<const uint8_t *, size_t> 
 				}
 			}
 			else if (parts[0] == "AuthMethod") {
-				if (chap_state == none) {
+				if (ses->get_chap_state() == none) {
 					bool has_chap { has_CHAP(parts[1]) };
 					if (with_chap.has_value() && has_chap == false) {
 						DOLOG(logging::ll_warning, "iscsi_pdu_login_request::set_data", ses->get_endpoint_name(), "No AuthMethod with CHAP");
@@ -462,12 +461,12 @@ bool iscsi_pdu_login_reply::set(const iscsi_pdu_login_request & reply_to)
 		login_reply_reply_data.second = temp.second;
 	}
 	else if (handshake_phase == continue_chap_handshake) {
-		DOLOG(logging::ll_debug, "iscsi_pdu_login_reply::set", ses->get_endpoint_name(), "(continue) CHAP handshake");
+		auto chap_state = ses->get_chap_state();
+
+		DOLOG(logging::ll_debug, "iscsi_pdu_login_reply::set", ses->get_endpoint_name(), "(continue) CHAP handshake (chap state: %d)", chap_state);
 		assert(with_chap.has_value());
 
 		std::vector<std::string> kvs;
-		auto chap_state = ses->get_chap_state();
-
 		if (chap_state == select_auth_type) {
 			DOLOG(logging::ll_debug, "iscsi_pdu_login_reply::set", ses->get_endpoint_name(), "return CHAP request");
 			kvs.push_back("AuthMethod=CHAP");
