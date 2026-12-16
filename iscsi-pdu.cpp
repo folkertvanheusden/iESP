@@ -440,23 +440,29 @@ bool iscsi_pdu_login_reply::set(const iscsi_pdu_login_request & reply_to)
 			reply_to.get_CSG(), reply_to.get_NSG(), T ? "true" : "false");
 
 	if (handshake_phase == emit_discovery_response) {
-		const std::vector<std::string> kvs {
-			"TargetPortalGroupTag=1",
-			"ErrorRecoveryLevel=0",
-			ses->get_header_digest() ? "HeaderDigest=CRC32C" : "HeaderDigest=None",
-			ses->get_data_digest  () ? "DataDigest=CRC32C"   : "DataDigest=None",
-			"DefaultTime2Wait=2",
-			"DefaultTime2Retain=20",
-			"InitialR2T=Yes",
-			myformat("FirstBurstLength=%d", MAX_DATA_SEGMENT_SIZE),
-			myformat("MaxBurstLength=%d", MAX_DATA_SEGMENT_SIZE),
-			myformat("MaxRecvDataSegmentLength=%d", MAX_DATA_SEGMENT_SIZE),
-		};
+		DOLOG(logging::ll_debug, "iscsi_pdu_login_reply::set", ses->get_endpoint_name(), "emit discovery response");
 
-		DOLOG(logging::ll_debug, "iscsi_pdu_login_reply::set", ses->get_endpoint_name(), "handshake finished");
-		for(const auto & kv : kvs)
-			DOLOG(logging::ll_debug, "iscsi_pdu_login_reply::set", ses->get_endpoint_name(), "send KV \"%s\"", kv.c_str());
-		auto temp = text_array_to_data(kvs);
+		std::pair<uint8_t *, size_t> temp {};
+
+		if (with_chap.has_value() == true) {
+			std::vector<std::string> kvs {
+				"TargetPortalGroupTag=1",
+			};
+			temp = text_array_to_data(kvs);
+		}
+		else {
+			std::vector<std::string> kvs {
+				"TargetPortalGroupTag=1",
+				"DefaultTime2Wait=2",
+				"DefaultTime2Retain=20",
+				"InitialR2T=Yes",
+				myformat("FirstBurstLength=%d", MAX_DATA_SEGMENT_SIZE),
+				myformat("MaxBurstLength=%d", MAX_DATA_SEGMENT_SIZE),
+				myformat("MaxRecvDataSegmentLength=%d", MAX_DATA_SEGMENT_SIZE),
+			};
+			temp = text_array_to_data(kvs);
+		}
+
 		login_reply_reply_data.first  = temp.first;
 		login_reply_reply_data.second = temp.second;
 	}
