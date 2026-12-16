@@ -1125,7 +1125,7 @@ std::optional<std::vector<uint8_t> > scsi::validate_request(const uint64_t lba, 
 		}
 	}
 
-	return { };  // no error
+	return std::nullopt;  // no error
 }
 
 std::optional<std::vector<uint8_t> > scsi::validate_request(const uint64_t lba) const
@@ -1137,7 +1137,7 @@ std::optional<std::vector<uint8_t> > scsi::validate_request(const uint64_t lba) 
 		return error_out_of_range();
 	}
 
-	return { };  // no error
+	return std::nullopt;  // no error
 }
 
 uint64_t scsi::get_size_in_blocks() const

@@ -33,7 +33,7 @@ std::optional<std::string> pdu_opcode_to_string(const iscsi_pdu_bhs::iscsi_bhs_o
 		case iscsi_pdu_bhs::iscsi_bhs_opcode::o_reject:        return "T: Reject";
 	}
 
-	return { };
+	return std::nullopt;
 }
 
 /*--------------------------------------------------------------------------*/
@@ -156,7 +156,7 @@ bool iscsi_pdu_bhs::set_data(const std::pair<const uint8_t *, size_t> & data_in)
 std::optional<std::pair<const uint8_t *, size_t> > iscsi_pdu_bhs::get_data() const
 {
 	if (data.second == 0)
-		return { };
+		return std::nullopt;
 
 	return { { data.first, data.second } };
 }
@@ -170,7 +170,7 @@ std::optional<iscsi_response_set> iscsi_pdu_bhs::get_response(scsi *const sd)
 {
 	DOLOG(logging::ll_debug, "iscsi_pdu_bhs::get_response", ses->get_endpoint_name(), "invoked!");
 	assert(0);
-	return { };
+	return std::nullopt;
 }
 
 blob_t iscsi_pdu_bhs::get_raw() const
@@ -354,7 +354,7 @@ std::optional<iscsi_response_set> iscsi_pdu_login_request::get_response(scsi *co
 	auto reply_pdu = new iscsi_pdu_login_reply(ses, with_chap);
 	if (reply_pdu->set(*this) == false) {
 		delete reply_pdu;
-		return { };
+		return std::nullopt;
 	}
 	response.responses.push_back(reply_pdu);
 
@@ -638,7 +638,7 @@ std::optional<iscsi_response_set> iscsi_pdu_scsi_cmd::get_response(scsi *const s
 	if (pdu_scsi_response->set(*this, { }, { }, { }) == false) {
 		DOLOG(logging::ll_info, "iscsi_pdu_scsi_cmd::get_response", ses->get_endpoint_name(), "iscsi_pdu_scsi_response::set returned error");
 		delete pdu_scsi_response;
-		return { };
+		return std::nullopt;
 	}
 
 	response.responses.push_back(pdu_scsi_response);
@@ -655,7 +655,7 @@ std::optional<iscsi_response_set> iscsi_pdu_scsi_cmd::get_response(scsi *const s
 	auto     scsi_reply     = sd->send(ses->get_io_stats(), lun, get_CDB(), 16, data);
 	if (scsi_reply.has_value() == false) {
 		DOLOG(logging::ll_warning, "iscsi_pdu_scsi_cmd::get_response", ses->get_endpoint_name(), "scsi::send returned nothing");
-		return { };
+		return std::nullopt;
 	}
 
 	iscsi_response_set response;
@@ -760,7 +760,7 @@ std::optional<iscsi_response_set> iscsi_pdu_scsi_cmd::get_response(scsi *const s
 
 		DOLOG(logging::ll_info, "iscsi_pdu_scsi_cmd::get_response", ses->get_endpoint_name(), "failed");
 
-		return { };
+		return std::nullopt;
 	}
 
 	if (scsi_reply.value().io.is_inline == false && scsi_reply.value().io.what.location.n_sectors > 0) {
@@ -1039,7 +1039,7 @@ std::optional<iscsi_response_set> iscsi_pdu_nop_out::get_response(scsi *const sd
 	auto reply_pdu = new iscsi_pdu_nop_in(ses);
 	if (reply_pdu->set(*this) == false) {
 		delete reply_pdu;
-		return { };
+		return std::nullopt;
 	}
 	response.responses.push_back(reply_pdu);
 
@@ -1158,7 +1158,7 @@ std::optional<iscsi_response_set> iscsi_pdu_text_request::get_response(scsi *con
 	auto reply_pdu = new iscsi_pdu_text_reply(ses);
 	if (reply_pdu->set(*this, sd) == false) {
 		delete reply_pdu;
-		return { };
+		return std::nullopt;
 	}
 	response.responses.push_back(reply_pdu);
 
@@ -1294,7 +1294,7 @@ std::optional<iscsi_response_set> iscsi_pdu_logout_request::get_response(scsi *c
 	auto reply_pdu = new iscsi_pdu_logout_reply(ses);
 	if (reply_pdu->set(*this) == false) {
 		delete reply_pdu;
-		return { };
+		return std::nullopt;
 	}
 	response.responses.push_back(reply_pdu);
 
@@ -1371,7 +1371,7 @@ std::optional<iscsi_response_set> iscsi_pdu_taskman_request::get_response(scsi *
 	auto reply_pdu = new iscsi_pdu_taskman_reply(ses);
 	if (reply_pdu->set(*this) == false) {
 		delete reply_pdu;
-		return { };
+		return std::nullopt;
 	}
 	response.responses.push_back(reply_pdu);
 
@@ -1440,7 +1440,7 @@ std::optional<blob_t> generate_reject_pdu(const iscsi_pdu_bhs & about, const std
 	auto raw = about.get();
 	if (raw.empty()) {
 		DOLOG(logging::ll_error, "generate_reject_pdu", "-", "can't get data from original PDU");
-		return { };
+		return std::nullopt;
 	}
 	__reject__ *reject = new __reject__();
 	memcpy(reject->problem_pdu, raw[0].data, 48);
