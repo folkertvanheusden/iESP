@@ -373,9 +373,10 @@ iscsi_fail_reason server::push_response(com_client *const cc, session *const ses
 			session->bytes_done += data.value().second;
 			session->bytes_left -= data.value().second;
 		}
-		else if (!F) {
-			DOLOG(logging::ll_warning, "server::push_response", cc->get_endpoint_name(), "DATA-OUT PDU has no data?");
-			return IFR_INVALID_FIELD;
+
+		if (!F) {
+			DOLOG(logging::ll_warning, "server::push_response", cc->get_endpoint_name(), "F = 0");
+			return IFR_OK;
 		}
 
 		// create response
