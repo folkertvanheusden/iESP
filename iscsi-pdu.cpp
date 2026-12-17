@@ -445,13 +445,7 @@ bool iscsi_pdu_login_reply::set(const iscsi_pdu_login_request & reply_to)
 
 		std::pair<uint8_t *, size_t> temp {};
 
-		if (CSG != 3) {
-			std::vector<std::string> kvs {
-				"TargetPortalGroupTag=1",
-			};
-			temp = text_array_to_data(kvs);
-		}
-		else {
+		if (CSG == 1 && T == false) {
 			std::vector<std::string> kvs {
 				"TargetPortalGroupTag=1",
 				"DefaultTime2Wait=2",
@@ -460,6 +454,12 @@ bool iscsi_pdu_login_reply::set(const iscsi_pdu_login_request & reply_to)
 				myformat("FirstBurstLength=%d", MAX_DATA_SEGMENT_SIZE),
 				myformat("MaxBurstLength=%d", MAX_DATA_SEGMENT_SIZE),
 				myformat("MaxRecvDataSegmentLength=%d", MAX_DATA_SEGMENT_SIZE),
+			};
+			temp = text_array_to_data(kvs);
+		}
+		else {
+			std::vector<std::string> kvs {
+				"TargetPortalGroupTag=1",
 			};
 			temp = text_array_to_data(kvs);
 		}
@@ -545,7 +545,7 @@ bool iscsi_pdu_login_reply::set(const iscsi_pdu_login_request & reply_to)
 	else if (handshake_phase == emit_normal_response) {
 		std::pair<uint8_t *, size_t> temp {};
 
-		if (CSG == 3) {
+		if (CSG == 1 && T == false) {
 			std::vector<std::string> kvs {
 				ses->get_header_digest() ? "HeaderDigest=CRC32C" : "HeaderDigest=None",
 				ses->get_data_digest  () ? "DataDigest=CRC32C"   : "DataDigest=None",
