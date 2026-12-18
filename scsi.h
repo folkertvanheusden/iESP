@@ -148,13 +148,13 @@ public:
 
 	std::optional<scsi_response> send(io_stats_t *const is, const uint64_t lun, const uint8_t *const CDB, const size_t size, std::pair<uint8_t *, size_t> data);
 
-	std::vector<uint8_t> error_unit_attention_bus_reset()const;
-	std::vector<uint8_t> error_reservation_conflict()    const;
-	std::vector<uint8_t> error_not_implemented()         const;
-	std::vector<uint8_t> error_read_error()              const;
-	std::vector<uint8_t> error_write_error()             const;
-	std::vector<uint8_t> error_compare_and_write_count() const;
-	std::vector<uint8_t> error_out_of_range()            const;
-	std::vector<uint8_t> error_miscompare()              const;
-	std::vector<uint8_t> error_invalid_field()           const;
+	std::vector<uint8_t> error_unit_attention_bus_reset()             const;
+	std::vector<uint8_t> error_reservation_conflict()                 const;
+	std::vector<uint8_t> error_not_implemented()                      const;
+	std::vector<uint8_t> error_read_error()                           const;
+	std::vector<uint8_t> error_write_error()                          const;
+	std::vector<uint8_t> error_illegal_request_invalid_field_in_cdb() const;
+	std::vector<uint8_t> error_out_of_range()                         const;
+	std::vector<uint8_t> error_miscompare()                           const;
+	std::vector<uint8_t> error_invalid_field()                        const;
 };

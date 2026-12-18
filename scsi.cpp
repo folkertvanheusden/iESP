@@ -117,7 +117,7 @@ scsi_response scsi::mode_sense(const std::string & identifier, const uint64_t lu
 			response.io.what.data.first    = new uint8_t[response.io.what.data.second]();
 			response.io.what.data.first[0] = 0x0a;  // PAGE CODE (0ah)
 			response.io.what.data.first[1] = response.io.what.data.second - 1;  // length
-			// all flags set to disabled/not supported/etc
+		        // all flags set to disabled/not supported/etc
 		}
 		else {
 			// ???
@@ -746,7 +746,7 @@ scsi_response scsi::compare_and_write(io_stats_t *const is, const std::string & 
 	auto expected_data_size = block_size * block_count * 2;
 	if (expected_data_size != data.second) {
 		DOLOG(logging::ll_warning, "scsi::compare_and_write", identifier, "COMPARE AND WRITE: data count mismatch (%zu versus %zu)", size_t(expected_data_size), data.second);
-		response.sense_data = error_compare_and_write_count();
+		response.sense_data = error_illegal_request_invalid_field_in_cdb();
 		return response;
 	}
 
@@ -759,7 +759,7 @@ scsi_response scsi::compare_and_write(io_stats_t *const is, const std::string & 
 	}
 	else if (block_count > max_compare_and_write_block_count) {
 		DOLOG(logging::ll_error, "scsi::compare_and_write", identifier, "COMPARE AND WRITE: too many blocks in one go (%u versus %u)", block_count, max_compare_and_write_block_count);
-		response.sense_data = error_compare_and_write_count();
+		response.sense_data = error_illegal_request_invalid_field_in_cdb();
 	}
 	else {
 		auto result = cmpwrite(is, lba, block_count, &data.first[block_count * block_size], &data.first[0]);
@@ -1365,7 +1365,7 @@ std::vector<uint8_t> scsi::error_read_error() const
 	return { 0x70, 0x00, 0x03, 0x00, 0x00, 0x00, 0x00, 0x0a, 0x00, 0x00, 0x00, 0x00, 0x11, 0x00, 0x00, 0x00, 0x00, 0x00 };
 }
 
-std::vector<uint8_t> scsi::error_compare_and_write_count() const
+std::vector<uint8_t> scsi::error_illegal_request_invalid_field_in_cdb() const
 {
 	// sense key 0x05, asc 0x24, ascq 0x00
 	return { 0x70, 0x00, 0x05, 0x00, 0x00, 0x00, 0x00, 0x0a, 0x00, 0x00, 0x00, 0x00, 0x24, 0x00, 0x00, 0x00, 0x00, 0x00 };
