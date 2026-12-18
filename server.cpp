@@ -304,16 +304,23 @@ iscsi_fail_reason server::push_response(com_client *const cc, session *const ses
 		auto     data         = pdu_data_out->get_data();
 		uint32_t transfer_tag = pdu_data_out->get_TTT();
 		bool     F            = pdu_data_out->get_F();
-		auto     session      = ses->get_r2t_sesion(transfer_tag);
+		auto     session      = ses->get_r2t_session(transfer_tag);
+		uint32_t data_sn      = pdu_data_out->get_DataSN();
 
 		if (transfer_tag == 0xffffffff) {  // unsollicited data
 			transfer_tag = pdu_data_out->get_Itasktag();
-			session      = ses->get_r2t_sesion(transfer_tag);
+			session      = ses->get_r2t_session(transfer_tag);
 		}
 
-		DOLOG(logging::ll_debug, "server::push_response", cc->get_endpoint_name(), "TT: %08x, F: %d, session: %d, offset: %u, has data: %u", transfer_tag, F, session != nullptr, offset, data.has_value() ? data.value().second : 0);
+		uint32_t exp_data_sn  = ses->get_inc_datasn(transfer_tag);
 
-		if (session == nullptr) {
+		DOLOG(logging::ll_debug, "server::push_response", cc->get_endpoint_name(), "DATA-OUT, TT: %08x, F: %d, session: %d, offset: %u, has data: %u, DataSN/Exp: %x/%x", transfer_tag, F, session != nullptr, offset, data.has_value() ? data.value().second : 0, data_sn, exp_data_sn);
+
+		if (exp_data_sn != data_sn) {
+			DOLOG(logging::ll_warning, "server::push_response", cc->get_endpoint_name(), "transfer tag %08x: data sn exp %d, data sn is %d", transfer_tag, exp_data_sn, data_sn);
+			return IFR_INVALID_FIELD;
+		}
+		else if (session == nullptr) {
 			DOLOG(logging::ll_debug, "server::push_response", cc->get_endpoint_name(), "DATA-OUT PDU references unknown TTT (%08x)", transfer_tag);
 			return IFR_INVALID_FIELD;
 		}

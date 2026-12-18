@@ -19,6 +19,11 @@ session::~session()
 	}
 }
 
+uint32_t session::get_datasn(const uint32_t data_sn_itt)
+{
+	return data_sn_itt == this->data_sn_itt ? data_sn : 0;
+}
+
 uint32_t session::get_inc_datasn(const uint32_t data_sn_itt)
 {
 	if (data_sn_itt == this->data_sn_itt)
@@ -54,7 +59,7 @@ bool session::init_r2t_session(const r2t_session & rs, const bool fua, iscsi_pdu
 	return true;
 }
 
-r2t_session *session::get_r2t_sesion(const uint32_t ttt)
+r2t_session *session::get_r2t_session(const uint32_t ttt)
 {
 	DOLOG(logging::ll_debug, "session::get_r2t_session", get_endpoint_name(), "get TTT %08x", ttt);
 	auto it = r2t_sessions.find(ttt);

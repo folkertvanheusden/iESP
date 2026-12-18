@@ -94,6 +94,7 @@ public:
 	void     inc_error_count()              { statistics.error_count++;      }
 	unsigned get_error_count() const        { return statistics.error_count; }
 
+	uint32_t get_datasn(const uint32_t data_sn_itt);
 	uint32_t get_inc_datasn(const uint32_t itt);
 
 	void     set_block_size(const uint32_t block_size_in) { block_size = block_size_in; }
@@ -103,6 +104,6 @@ public:
 	std::optional<uint32_t> get_ack_interval()      { return ack_interval;  }
 
 	bool     init_r2t_session(const r2t_session & rs, const bool fua, iscsi_pdu_scsi_cmd *const pdu, const uint32_t transfer_tag);
-	r2t_session *get_r2t_sesion(const uint32_t ttt);
+	r2t_session *get_r2t_session(const uint32_t ttt);
 	void     remove_r2t_session(const uint32_t ttt);
 };

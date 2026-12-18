@@ -411,6 +411,7 @@ public:
 	bool     get_F()            const { return !!(pdu_data_out->b2 & 128);        }
 	uint32_t get_Itasktag()     const { return pdu_data_out->Itasktag;            }
 	uint32_t get_ExpStatSN()    const { return pdu_data_out->ExpStatSN;           }
+	uint32_t get_DataSN()       const { return my_NTOHL(pdu_data_out->DataSN);    }
 };
 
 class iscsi_pdu_scsi_response : public iscsi_pdu_bhs  // 0x21
