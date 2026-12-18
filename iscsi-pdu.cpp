@@ -877,9 +877,8 @@ bool iscsi_pdu_scsi_data_in::set(const iscsi_pdu_scsi_cmd & reply_to, const std:
 	delete [] temp.data;
 
 	pdu_data_in_data.second = scsi_reply_data.second;
-	if (pdu_data_in_data.second) {
+	if (pdu_data_in_data.second)
 		pdu_data_in_data.first = duplicate_new(scsi_reply_data.first, pdu_data_in_data.second);
-	}
 
 	return true;
 }
@@ -1019,9 +1018,8 @@ bool iscsi_pdu_scsi_data_out::set(const iscsi_pdu_scsi_cmd & reply_to, const std
 	DOLOG(logging::ll_debug, "iscsi_pdu_scsi_data_out::set", ses->get_endpoint_name(), "with %zu payload bytes", scsi_reply_data.second);
 
 	pdu_data_out_data.second = scsi_reply_data.second;
-	if (pdu_data_out_data.second) {
+	if (pdu_data_out_data.second)
 		pdu_data_out_data.first = duplicate_new(scsi_reply_data.first, pdu_data_out_data.second);
-	}
 
 	return true;
 }
