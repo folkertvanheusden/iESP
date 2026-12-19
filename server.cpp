@@ -280,11 +280,13 @@ std::tuple<iscsi_pdu_bhs *, iscsi_fail_reason, uint64_t> server::receive_pdu(com
 				}
 			}
 		}
-		
+
 		if (!ok) {
 			DOLOG(logging::ll_debug, "server::receive_pdu", cc->get_endpoint_name(), "cannot return PDU");
 			delete pdu_obj;
 			pdu_obj = nullptr;
+			if (pdu_error == IFR_OK)
+				pdu_error = IFR_MISC;
 		}
 	}
 
