@@ -1,3 +1,13 @@
+* Several advertised Data-Out commands never support the negotiated R2T flow. scsi.cpp:738-772, scsi.cpp:854-925, scsi.cpp:1006-1023
+	COMPARE-AND-WRITE and UNMAP fail immediately when data is absent; WRITE SAME greater than one block can return success
+	without writing anything. Implement R2T state for each Data-Out opcode instead of only ordinary WRITE.
+
+* NBD request/reply traffic is unsynchronized. backend-nbd.cpp:141-242, backend-nbd.cpp:259-359
+	Per-block locks permit concurrent disjoint requests on the same socket. Requests, replies, payloads, and reconnect state can
+	interleave; all handles are zero. Serialize each exchange with a connection mutex, or use unique handles and a reply
+	dispatcher.
+
+
 6bd89c122691935131d6dd3050ad24264e4fa45a -> 6 errors, 18 asserts
 4b6842d45ef7fdf751ef4bbb53883728f7b6d4c1 & 4d473f2889da6ff075dc9d2d3960483e301058aa: 4 errors, 16 asserts in libisci test suite
 
