@@ -83,7 +83,7 @@ bool backend_file::write(const uint64_t block_nr, const uint32_t n_blocks, const
 	if (rc != -1)
 		rc = ::write(fd, data, n_bytes);
 #else
-	auto lock_list = lock_range(block_nr, 1);
+	auto lock_list = lock_range(block_nr, n_blocks);
 	ssize_t rc = pwrite(fd, data, n_bytes, offset);
 	unlock_range(lock_list);
 #endif
