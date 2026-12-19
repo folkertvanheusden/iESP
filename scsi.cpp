@@ -1022,7 +1022,7 @@ scsi_response scsi::write_same(io_stats_t *const is, const std::string & identif
 
 		// should be 1 block
 		if (transfer_length == 1) {
-			response.type = ir_r2t;  // allow R2T packets to come in
+			response.type           = ir_r2t;  // allow R2T packets to come in
 			response.r2t.buffer_lba = lba;
 			response.r2t.bytes_left = transfer_length * backend_block_size;
 		}
