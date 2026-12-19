@@ -322,11 +322,23 @@ scsi_response scsi::read_capacity_10(const std::string & identifier, const uint6
 	response.io.is_inline          = true;
 	response.io.what.data.second = 8;
 	response.io.what.data.first = new uint8_t[response.io.what.data.second]();
-	auto device_size = b->get_size_in_blocks() - 1;
-	response.io.what.data.first[0] = device_size >> 24;  // sector count
-	response.io.what.data.first[1] = device_size >> 16;
-	response.io.what.data.first[2] = device_size >>  8;
-	response.io.what.data.first[3] = device_size;
+	auto size_in_blocks = b->get_size_in_blocks();
+	auto device_size    = size_in_blocks - 1;
+	if (size_in_blocks == 0) {
+		// 0 size
+	}
+	else if (device_size >= 0x80000000) {
+		response.io.what.data.first[0] = 0xff;
+		response.io.what.data.first[1] = 0xff;
+		response.io.what.data.first[2] = 0xff;
+		response.io.what.data.first[3] = 0xff;
+	}
+	else {
+		response.io.what.data.first[0] = device_size >> 24;  // sector count
+		response.io.what.data.first[1] = device_size >> 16;
+		response.io.what.data.first[2] = device_size >>  8;
+		response.io.what.data.first[3] = device_size;
+	}
 	auto block_size = b->get_block_size();
 	response.io.what.data.first[4] = block_size >> 24;  // sector size
 	response.io.what.data.first[5] = block_size >> 16;
