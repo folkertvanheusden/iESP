@@ -38,8 +38,8 @@ protected:
 	std::array<std::mutex, N_BACKEND_LOCKS> locks;
 #endif
 
-	std::set<size_t> lock_range  (const uint64_t block_nr, const uint32_t block_n);
-	void             unlock_range(const std::set<size_t> & locked_locks);
+	std::array<bool, N_BACKEND_LOCKS> lock_range  (const uint64_t block_nr, const uint32_t block_n       );
+	void                              unlock_range(const std::array<bool, N_BACKEND_LOCKS> & locked_locks);
 
 public:
 	backend(const std::string & identifier);

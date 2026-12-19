@@ -67,29 +67,33 @@ uint8_t backend::get_free_space_percentage()
 	return empty_count;
 }
 
-std::set<size_t> backend::lock_range(const uint64_t block_nr, const uint32_t block_n)
+std::array<bool, N_BACKEND_LOCKS> backend::lock_range(const uint64_t block_nr, const uint32_t block_n)
 {
 #if defined(ARDUINO) || defined(TEENSY4_1) || defined(RP2040W)
 	return { };  // no-op
 #else
-	std::set<size_t> indexes;
+	std::array<bool, N_BACKEND_LOCKS> indexes { };
 
 	for(uint64_t i=block_nr; i<block_nr + block_n; i++)
-		indexes.insert(size_t((i * LOCK_SPREADER) % N_BACKEND_LOCKS));
+		indexes[size_t((i * LOCK_SPREADER) % N_BACKEND_LOCKS)] = true;
 
-	for(auto nr: indexes)
-		locks[nr].lock();
+	for(size_t i=0; i<N_BACKEND_LOCKS; i++) {
+		if (indexes[i])
+			locks[i].lock();
+	}
 
 	return indexes;
 #endif
 }
 
-void backend::unlock_range(const std::set<size_t> & locked_locks)
+void backend::unlock_range(const std::array<bool, N_BACKEND_LOCKS> & locked_locks)
 {
 #if defined(ARDUINO) || defined(TEENSY4_1) || defined(RP2040W)
 	// no-op
 #else
-	for(auto nr: locked_locks)
-		locks[nr].unlock();
+	for(size_t i=0; i<N_BACKEND_LOCKS; i++) {
+		if (locked_locks[i])
+			locks[i].unlock();
+	}
 #endif
 }
