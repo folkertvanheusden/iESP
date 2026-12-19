@@ -59,8 +59,8 @@ private:
 #if !(defined(TEENSY4_1) || defined(RP2040W))
 	std::mutex locked_by_lock;
 	std::optional<std::thread::id> locked_by;
-	const int  cache_n_blocks {};
 #endif
+	const int cache_n_blocks {};
 
 	scsi_response test_unit_ready(const std::string & identifier, const uint64_t lun, const uint8_t *const CDB, const size_t size, std::pair<uint8_t *, size_t> data);
 	scsi_response mode_sense(const std::string & identifier, const uint64_t lun, const uint8_t *const CDB, const size_t size, std::pair<uint8_t *, size_t> data, const uint8_t opcode);

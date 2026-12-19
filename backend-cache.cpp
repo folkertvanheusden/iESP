@@ -89,7 +89,9 @@ uint8_t *backend_cache::duplicate_block(const uint8_t *const p, const size_t s)
 
 bool backend_cache::write(const uint64_t block_nr, const uint32_t n_blocks, const uint8_t *const data)
 {
+#if !defined(TEENSY4_1)
 	std::unique_lock<std::mutex> lck(cache_lock);
+#endif
 	auto rc         = parent->write(block_nr, n_blocks, data);
 	invalidate_range(block_nr, n_blocks);
 	return rc;
@@ -97,7 +99,9 @@ bool backend_cache::write(const uint64_t block_nr, const uint32_t n_blocks, cons
 
 bool backend_cache::trim(const uint64_t block_nr, const uint32_t n_blocks)
 {
+#if !defined(TEENSY4_1)
 	std::unique_lock<std::mutex> lck(cache_lock);
+#endif
 	if (parent->trim(block_nr, n_blocks)) {
 		for(uint32_t i=0; i<n_blocks; i++)
 			c->invalidate(block_nr + i);
@@ -117,7 +121,9 @@ void backend_cache::prefetcher_thread()
 		std::optional<uint64_t> current_block;
 		{
 			bool fetch {};
+#if !defined(TEENSY4_1)
 			std::unique_lock<std::mutex> lck(prefetch_lock);
+#endif
 			if (current_id == prefetch_id) {
 				if (prefetch_count == 0)
 					prefetch_cv.wait_for(lck, std::chrono::milliseconds(100));
@@ -140,7 +146,9 @@ void backend_cache::prefetcher_thread()
 		if (current_block.has_value() == false)
 			continue;
 
+#if !defined(TEENSY4_1)
 		std::unique_lock<std::mutex> lck(cache_lock);
+#endif
 		if (parent->read(current_block.value(), 1, buffer) == true)
 			c->put(current_block.value(), duplicate_block(buffer, block_size));
 		else {
@@ -169,7 +177,9 @@ bool backend_cache::prefetch(const uint64_t block_nr, const uint32_t n_blocks)
 
 bool backend_cache::read(const uint64_t block_nr, const uint32_t n_blocks, uint8_t *const data)
 {
+#if !defined(TEENSY4_1)
 	std::unique_lock<std::mutex> lck(cache_lock);
+#endif
 	auto block_size = get_block_size();
 	for(uint32_t i=0; i<n_blocks; i++) {
 		auto *p = c->get(block_nr + i);
@@ -187,7 +197,9 @@ bool backend_cache::read(const uint64_t block_nr, const uint32_t n_blocks, uint8
 
 backend::cmpwrite_result_t backend_cache::cmpwrite(const uint64_t block_nr, const uint32_t n_blocks, const uint8_t *const data_write, const uint8_t *const data_compare)
 {
+#if !defined(TEENSY4_1)
 	std::unique_lock<std::mutex> lck(cache_lock);
+#endif
 	auto block_size = get_block_size();
 	auto rc         = parent->cmpwrite(block_nr, n_blocks, data_write, data_compare);
 	if (rc == cmpwrite_result_t::CWR_OK) {

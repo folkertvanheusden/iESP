@@ -15,7 +15,9 @@ class backend_cache : public backend
 private:
 	backend    *const parent            {};
 	const size_t      max_n_bytes       {};
+#if !defined(TEENSY4_1)
 	std::mutex        cache_lock;
+#endif
 	cache            *c                 {};
 
 #if !defined(TEENSY4_1)

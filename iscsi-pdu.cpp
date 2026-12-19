@@ -1,5 +1,6 @@
 #include <cassert>
 #include <cstring>
+#include <stdexcept>
 #include <vector>
 
 #include "iscsi.h"
