@@ -105,7 +105,9 @@ bool backend_file::trim(const uint64_t block_nr, const uint32_t n_blocks)
 	DOLOG(logging::ll_debug, "backend_file::trim", identifier, "block %" PRIu64 " (%lu), %d blocks, block size: %" PRIu64, block_nr, offset, n_blocks, block_size);
 	auto   start      = get_micros();
 #if defined(linux)
-	int rc = fallocate(fd, FALLOC_FL_PUNCH_HOLE | FALLOC_FL_KEEP_SIZE, offset, n_bytes);
+	auto   lock_list  = lock_range(block_nr, n_blocks);
+	int    rc         = fallocate(fd, FALLOC_FL_PUNCH_HOLE | FALLOC_FL_KEEP_SIZE, offset, n_bytes);
+	unlock_range(lock_list);
 #else
 	// no locking! write() takes care of that itself!
 	// so trim() is not "atomic" at all
