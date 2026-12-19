@@ -94,6 +94,11 @@ public:
 		lru_list.clear();
 	}
 
+	size_t get_capacity() const
+	{
+		return capacity;
+	}
+
 	void invalidate(const uint64_t block_nr)
 	{
 		auto it = store.find(block_nr);

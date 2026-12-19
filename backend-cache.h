@@ -35,6 +35,8 @@ private:
 	void     invalidate_range (const uint64_t block_nr, const uint32_t n_blocks);
 	uint8_t *duplicate_block  (const uint8_t *const p, const size_t s);
 
+	void     cache_range(const uint64_t block_nr, const uint32_t n_blocks, const uint8_t *const offset);
+
 public:
 	backend_cache(backend *const parent, const size_t max_n_bytes);
 	virtual ~backend_cache();

@@ -175,23 +175,49 @@ bool backend_cache::prefetch(const uint64_t block_nr, const uint32_t n_blocks)
 #endif
 }
 
+void backend_cache::cache_range(const uint64_t block_nr, const uint32_t n_blocks, const uint8_t *const data)
+{
+	auto block_size = get_block_size();
+	for(uint32_t i=std::max(n_blocks - c->get_capacity(), size_t(0)); i<n_blocks; i++)
+		c->put(block_nr + i, duplicate_block(&data[i * block_size], block_size));
+}
+
 bool backend_cache::read(const uint64_t block_nr, const uint32_t n_blocks, uint8_t *const data)
 {
 #if !defined(TEENSY4_1)
 	std::unique_lock<std::mutex> lck(cache_lock);
 #endif
-	auto block_size = get_block_size();
+	std::optional<uint32_t> mis_offset;
+	auto     block_size = get_block_size();
 	for(uint32_t i=0; i<n_blocks; i++) {
-		auto *p = c->get(block_nr + i);
-		if (p)
+		auto *p      = c->get(block_nr + i);
+		if (p) {
 			memcpy(&data[i * block_size], p, block_size);
-		else {
-			if (parent->read(block_nr + i, 1, &data[i * block_size]) == false)
-				return false;
 
-			c->put(block_nr + i, duplicate_block(&data[i * block_size], block_size));
+			if (mis_offset.has_value()) {
+				auto           offset_value = mis_offset.value();
+				uint32_t       cur_n_blocks = i - offset_value;
+				uint8_t *const cur_p        = &data[offset_value * block_size]; 
+				if (parent->read(block_nr + offset_value, cur_n_blocks, cur_p) == false)
+					return false;
+				cache_range(block_nr + offset_value, cur_n_blocks, cur_p);
+				mis_offset.reset();
+			}
+		}
+		else if (mis_offset.has_value() == false) {
+			mis_offset = i;
 		}
 	}
+
+	if (mis_offset.has_value()) {
+		auto           offset_value = mis_offset.value();
+		uint32_t       cur_n_blocks = n_blocks - offset_value;
+		uint8_t *const cur_p        = &data[offset_value * block_size]; 
+		if (parent->read(block_nr + offset_value, cur_n_blocks, &data[offset_value * block_size]) == false)
+			return false;
+		cache_range(block_nr + offset_value, cur_n_blocks, cur_p);
+	}
+
 	return true;
 }
 
@@ -200,11 +226,9 @@ backend::cmpwrite_result_t backend_cache::cmpwrite(const uint64_t block_nr, cons
 #if !defined(TEENSY4_1)
 	std::unique_lock<std::mutex> lck(cache_lock);
 #endif
-	auto block_size = get_block_size();
-	auto rc         = parent->cmpwrite(block_nr, n_blocks, data_write, data_compare);
+	auto rc = parent->cmpwrite(block_nr, n_blocks, data_write, data_compare);
 	if (rc == cmpwrite_result_t::CWR_OK) {
-                for(uint32_t i=0; i<n_blocks; i++)
-                        c->put(block_nr + i, duplicate_block(&data_write[i * block_size], block_size));
+		cache_range(block_nr, n_blocks, data_write);
 		return cmpwrite_result_t::CWR_OK;
 	}
 	invalidate_range(block_nr, n_blocks);
