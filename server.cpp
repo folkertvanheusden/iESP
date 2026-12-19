@@ -59,7 +59,7 @@ std::tuple<iscsi_pdu_bhs *, iscsi_fail_reason, uint64_t> server::receive_pdu(com
 		return { nullptr, IFR_CONNECTION, 0 };
 	}
 
-	uint64_t tx_start = get_micros();
+	uint64_t tx_start { get_micros() };
 
 	ses->add_bytes_rx(sizeof pdu);
 	is->iscsiSsnRxDataOctets += sizeof pdu;
@@ -91,7 +91,7 @@ std::tuple<iscsi_pdu_bhs *, iscsi_fail_reason, uint64_t> server::receive_pdu(com
 	bool limited_pdus { opcode == iscsi_pdu_bhs::iscsi_bhs_opcode::o_login_req || opcode == iscsi_pdu_bhs::iscsi_bhs_opcode::o_text_req };
 	if (ses->get_chap_state() != auth_success && limited_pdus == false)
 	{
-		DOLOG(logging::ll_debug, "server::receive_pdu", cc->get_endpoint_name(), "invalid PDU when not in operational mode (opcode: %02x)", opcode);
+		DOLOG(logging::ll_debug, "server::receive_pdu", cc->get_endpoint_name(), "invalid PDU when not in operational mode (opcode: 0x%02x)", opcode);
 		return { nullptr, IFR_MISC, 0 };
 	}
 
