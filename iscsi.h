@@ -20,7 +20,10 @@
 
 enum residual { iSR_OVERFLOW, iSR_UNDERFLOW, iSR_OK };  // iSR: iS(CSI) Residual
 
-enum iscsi_fail_reason { IFR_OK, IFR_CONNECTION, IFR_INVALID_FIELD, IFR_DIGEST, IFR_IO_ERROR, IFR_MISC, IFR_INVALID_COMMAND, IFR_LOCKING_ISSUE, IFR_INVALID_SN };
+enum iscsi_fail_reason {
+	IFR_OK, IFR_CONNECTION, IFR_INVALID_FIELD, IFR_DIGEST, IFR_IO_ERROR, IFR_MISC, IFR_INVALID_COMMAND,
+	IFR_LOCKING_ISSUE, IFR_INVALID_SN, IFR_PROTOCOL_ERROR
+};
 
 static const char *const csg_nsg_to_text[] {
 	"SecurityNegotiation",

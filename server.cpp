@@ -318,7 +318,7 @@ iscsi_fail_reason server::push_response(com_client *const cc, session *const ses
 
 		if (exp_data_sn != data_sn) {
 			DOLOG(logging::ll_warning, "server::push_response", cc->get_endpoint_name(), "transfer tag %08x: data sn exp %d, data sn is %d", transfer_tag, exp_data_sn, data_sn);
-			return IFR_INVALID_FIELD;
+			return IFR_PROTOCOL_ERROR;
 		}
 		else if (session == nullptr) {
 			DOLOG(logging::ll_debug, "server::push_response", cc->get_endpoint_name(), "DATA-OUT PDU references unknown TTT (%08x)", transfer_tag);
@@ -665,7 +665,12 @@ void server::handler()
 					if (ifr == IFR_INVALID_FIELD || ifr == IFR_MISC || ifr == IFR_INVALID_SN) {
 						DOLOG(logging::ll_info, "server::handler", ses->get_endpoint_name(), "INVALID FIELD(/SN)/MISC (%d)", ifr);
 						is->iscsiInstSsnFormatErrors++;
-						reason = 0x09;
+						reason = 0x09;  // invalid pdu field
+					}
+					else if (ifr == IFR_PROTOCOL_ERROR) {
+						DOLOG(logging::ll_info, "server::handler", ses->get_endpoint_name(), "protocol error");
+						is->iscsiInstSsnFormatErrors++;
+						reason = 0x04;  // protocol error
 					}
 					else if (ifr == IFR_IO_ERROR) {
 						if (pdu) {
@@ -685,10 +690,10 @@ void server::handler()
 					}
 					else if (ifr == IFR_DIGEST) {
 						is->iscsiInstSsnDigestErrors++;
-						reason = 0x02;
+						reason = 0x02;  // data (digest) error
 					}
 					else if (ifr == IFR_INVALID_COMMAND)
-						reason = 0x05;
+						reason = 0x05;  // command not supported
 					else if (ifr == IFR_LOCKING_ISSUE)
 						reason = 0x18;  // reservation conflict
 					else {
