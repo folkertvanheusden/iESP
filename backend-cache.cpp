@@ -156,7 +156,7 @@ void backend_cache::prefetcher_thread()
 bool backend_cache::prefetch(const uint64_t block_nr, const uint32_t n_blocks)
 {
 #if defined(TEENSY4_1)
-	return true
+	return true;
 #else
 	std::unique_lock<std::mutex> lck(prefetch_lock);
 	prefetch_id++;
