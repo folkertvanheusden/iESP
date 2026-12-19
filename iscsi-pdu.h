@@ -32,7 +32,8 @@ private:
 		uint8_t  type  :  8;
 	} __attribute__((packed));
 
-	__ahs_header__ *ahs { nullptr };
+	uint8_t        *ahs_back { nullptr };
+	__ahs_header__ *ahs      { nullptr };
 
 public:
 	iscsi_pdu_ahs();

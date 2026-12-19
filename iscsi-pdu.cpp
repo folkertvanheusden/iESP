@@ -192,7 +192,7 @@ iscsi_pdu_ahs::iscsi_pdu_ahs()
 
 iscsi_pdu_ahs::~iscsi_pdu_ahs()
 {
-	delete ahs;
+	delete [] ahs_back;
 }
 
 bool iscsi_pdu_ahs::set(const uint8_t *const in, const size_t n)
@@ -204,8 +204,9 @@ bool iscsi_pdu_ahs::set(const uint8_t *const in, const size_t n)
 	if (expected_size + 3 != n)
 		return false;
 
-	ahs = reinterpret_cast<__ahs_header__ *>(new uint8_t[expected_size + 3]());
-	memcpy(ahs, in, n);
+	ahs_back = new uint8_t[expected_size + 3]();
+	memcpy(ahs_back, in, n);
+	ahs = reinterpret_cast<__ahs_header__ *>(ahs_back);
 
 	return true;
 }
