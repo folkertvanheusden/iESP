@@ -129,9 +129,11 @@ void backend_cache::prefetcher_thread()
 				fetch      = true;
 			}
 			if (fetch) {
-				current_block = prefetch_block_nr++;
-				prefetch_count--;
-				DOLOG(logging::ll_debug, "backend_cache", identifier, "prefetch %" PRIu64, current_block.value());
+				if (prefetch_count > 0) {
+					current_block = prefetch_block_nr++;
+					prefetch_count--;
+					DOLOG(logging::ll_debug, "backend_cache", identifier, "prefetch %" PRIu64, current_block.value());
+				}
 			}
 		}
 
