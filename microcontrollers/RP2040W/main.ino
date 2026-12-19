@@ -83,10 +83,14 @@ void setup()
 		bs->begin();
 
 		Serial.println(F("Create SCSI instance"));
-		sd = new scsi(bs, 1);
+		sd = new scsi(bs, 1, 16);
 
 		Serial.println(F("Instantiate iSCSI server"));
-		s = new server(sd, c, &is, "test", false);
+#if defined(ISCSI_CHAP_AUTH_USER)
+		s = new server(sd, c, &is, "test", false, { ISCSI_CHAP_AUTH_USER, ISCSI_CHAP_AUTH_PASSWORD });
+#else
+		s = new server(sd, c, &is, "test", false, { });
+#endif
 
 		Serial.print(F("Free memory after full init: "));
 		Serial.println(rp2040.getFreeHeap());
