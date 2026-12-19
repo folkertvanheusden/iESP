@@ -93,16 +93,18 @@ bool backend_sdcard_rp2040w::sync()
 {
 	write_led(led_write, HIGH);
 	auto start = get_micros();
-	if (file.sync() != FR_OK)
-		DOLOG(logging::ll_error, "backend_sdcard_rp2040w::sync", "-", "Cannot sync data to SD-card");
+	auto rc    = file.sync();
 	auto end   = get_micros();
 	write_led(led_write, LOW);
+
+	if (rc != FR_OK)
+		DOLOG(logging::ll_error, "backend_sdcard_rp2040w::sync", "-", "Cannot sync data to SD-card");
 
 	bs.n_syncs++;
 	ts_last_acces = end;
 	bs.io_wait   += end-start;
 
-	return true;
+	return rc == FR_OK;
 }
 
 uint64_t backend_sdcard_rp2040w::get_size_in_blocks() const

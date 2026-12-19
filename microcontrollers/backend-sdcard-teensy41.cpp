@@ -66,16 +66,17 @@ bool backend_sdcard_teensy41::sync()
 {
 	write_led(led_write, HIGH);
 	auto start = get_micros();
-	if (file.sync() == false)
-		DOLOG(logging::ll_error, "backend_sdcard_teensy41::sync", "-", "Cannot sync data to SD-card");
+	bool rc    = file.sync();
 	auto end   = get_micros();
-	if (file.sync() == false)
 	write_led(led_write, LOW);
 
 	bs.io_wait   += end-start;
 	ts_last_acces = end;
 
-	return true;
+	if (rc == false)
+		DOLOG(logging::ll_error, "backend_sdcard_teensy41::sync", "-", "Cannot sync data to SD-card");
+
+	return rc;
 }
 
 uint64_t backend_sdcard_teensy41::get_size_in_blocks() const
