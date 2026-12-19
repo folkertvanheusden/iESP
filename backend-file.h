@@ -1,3 +1,5 @@
+#include <cstdint>
+#include <optional>
 #include <string>
 
 #include "backend.h"
@@ -12,6 +14,7 @@ private:
 	// because mingw does not do pread/pwrite and multiple threads can access backend_file
 	std::mutex        io_lock;
 #endif
+	uint64_t          size_in_blocks { };
 
 public:
 	backend_file(const std::string & filename);

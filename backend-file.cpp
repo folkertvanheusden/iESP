@@ -31,16 +31,19 @@ bool backend_file::begin()
 		return false;
 	}
 
+	auto rc = lseek(fd, 0, SEEK_END);
+	if (rc == -1) {
+		DOLOG(logging::ll_error, "backend_file::get_size_in_blocks", identifier, "lseek failed: %s", strerror(errno));
+		return false;
+	}
+	size_in_blocks = rc / get_block_size();
+
 	return true;
 }
 
 uint64_t backend_file::get_size_in_blocks() const
 {
-	auto rc = lseek(fd, 0, SEEK_END);
-	if (rc == -1)
-		DOLOG(logging::ll_error, "backend_file::get_size_in_blocks", identifier, "lseek failed: %s", strerror(errno));
-
-	return rc / get_block_size();
+	return size_in_blocks;
 }
 
 uint64_t backend_file::get_block_size() const
