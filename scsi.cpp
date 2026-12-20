@@ -938,6 +938,7 @@ scsi_response scsi::write_same(io_stats_t *const is, const std::string & identif
 	uint32_t transfer_length = 0;
 
 	response.r2t.write_same_is_unmap = CDB[1] & 8;
+	// TODO NDOP
 
 	if (opcode == o_write_same_16) {
 		get_lba_len(CDB, cs_16, &lba, &transfer_length);
@@ -1000,7 +1001,7 @@ scsi_response scsi::write_same(io_stats_t *const is, const std::string & identif
 				}
 			}
 
-			if (rc == scsi_rw_result::rw_fail_rw) {
+			if (rc == rw_fail_rw) {
 				DOLOG(logging::ll_error, "scsi::write_same", identifier, "WRITE_SAME, general %s error", response.r2t.write_same_is_unmap ? "trim" : "write");
 				response.sense_data = error_write_error();
 				ok = false;
@@ -1008,6 +1009,11 @@ scsi_response scsi::write_same(io_stats_t *const is, const std::string & identif
 			else if (rc == rw_fail_locked) {
 				DOLOG(logging::ll_error, "scsi::write_same", identifier, "WRITE_SAME, failed due to reservations");
 				response.sense_data = error_reservation_conflict();
+				ok = false;
+			}
+			else if (rc != rw_ok) {
+				DOLOG(logging::ll_error, "scsi::write_same", identifier, "WRITE_SAME, unexpected error (%d)", rc);
+				response.sense_data = error_write_error();
 				ok = false;
 			}
 		}
