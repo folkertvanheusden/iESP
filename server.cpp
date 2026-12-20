@@ -383,42 +383,40 @@ iscsi_fail_reason server::push_response(com_client *const cc, session *const ses
 			session->bytes_left -= data.value().second;
 		}
 
-		if (!F) {
+		if (F == false) {
 			DOLOG(logging::ll_debug, "server::push_response", cc->get_endpoint_name(), "F = 0");
 			return IFR_OK;
 		}
 
 		// create response
-		if (F) {
-			DOLOG(logging::ll_debug, "server::push_response", cc->get_endpoint_name(), "end of batch");
+		DOLOG(logging::ll_debug, "server::push_response", cc->get_endpoint_name(), "end of batch");
 
-			iscsi_pdu_scsi_cmd response(ses);
-			if (response.set(session->PDU_initiator.data, session->PDU_initiator.n) == false) {
-				DOLOG(logging::ll_error, "server::push_response", cc->get_endpoint_name(), "response.set failed");
+		iscsi_pdu_scsi_cmd response(ses);
+		if (response.set(session->PDU_initiator.data, session->PDU_initiator.n) == false) {
+			DOLOG(logging::ll_error, "server::push_response", cc->get_endpoint_name(), "response.set failed");
+			return IFR_MISC;
+		}
+		response_set = response.get_response(s, session->bytes_left);
+
+		if (session->bytes_left == 0) {
+			DOLOG(logging::ll_debug, "server::push_response", cc->get_endpoint_name(), "end of task");
+
+			ses->remove_r2t_session(transfer_tag);
+		}
+		else {
+			DOLOG(logging::ll_debug, "server::push_response", cc->get_endpoint_name(), "ask for more (%u bytes left)", session->bytes_left);
+			// send 0x31 for range
+			iscsi_pdu_scsi_cmd temp(ses);
+			temp.set(session->PDU_initiator.data, session->PDU_initiator.n);
+
+			auto *response = new iscsi_pdu_scsi_r2t(ses) /* 0x31 */;
+			if (response->set(temp, transfer_tag, session->bytes_done, session->bytes_left) == false) {
+				DOLOG(logging::ll_error, "server::push_response", cc->get_endpoint_name(), "response->set failed");
+				delete response;
 				return IFR_MISC;
 			}
-			response_set = response.get_response(s, session->bytes_left);
 
-			if (session->bytes_left == 0) {
-				DOLOG(logging::ll_debug, "server::push_response", cc->get_endpoint_name(), "end of task");
-
-				ses->remove_r2t_session(transfer_tag);
-			}
-			else {
-				DOLOG(logging::ll_debug, "server::push_response", cc->get_endpoint_name(), "ask for more (%u bytes left)", session->bytes_left);
-				// send 0x31 for range
-				iscsi_pdu_scsi_cmd temp(ses);
-				temp.set(session->PDU_initiator.data, session->PDU_initiator.n);
-
-				auto *response = new iscsi_pdu_scsi_r2t(ses) /* 0x31 */;
-				if (response->set(temp, transfer_tag, session->bytes_done, session->bytes_left) == false) {
-					DOLOG(logging::ll_error, "server::push_response", cc->get_endpoint_name(), "response->set failed");
-					delete response;
-					return IFR_MISC;
-				}
-
-				response_set.value().responses.push_back(response);
-			}
+			response_set.value().responses.push_back(response);
 		}
 	}
 	else {
