@@ -1020,17 +1020,9 @@ scsi_response scsi::write_same(io_stats_t *const is, const std::string & identif
 	else {
 		DOLOG(logging::ll_debug, "scsi::write_same", identifier, "WRITE_SAME without data");
 
-		// should be 1 block
-		if (transfer_length == 1) {
-			response.type           = ir_r2t;  // allow R2T packets to come in
-			response.r2t.buffer_lba = lba;
-			response.r2t.bytes_left = transfer_length * backend_block_size;
-		}
-		else {
-			response.type = ir_empty_sense;
-			DOLOG(logging::ll_error, "scsi::write_same", identifier, "WRITE_SAME with invalid transfer_length (%u versus %u)",
-					transfer_length, backend_block_size);
-		}
+		response.type           = ir_r2t;  // allow R2T packets to come in
+		response.r2t.buffer_lba = lba;
+		response.r2t.bytes_left = 1 * backend_block_size;
 	}
 
 	return response;
