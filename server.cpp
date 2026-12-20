@@ -384,7 +384,7 @@ iscsi_fail_reason server::push_response(com_client *const cc, session *const ses
 		}
 
 		if (!F) {
-			DOLOG(logging::ll_warning, "server::push_response", cc->get_endpoint_name(), "F = 0");
+			DOLOG(logging::ll_debug, "server::push_response", cc->get_endpoint_name(), "F = 0");
 			return IFR_OK;
 		}
 
