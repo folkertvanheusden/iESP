@@ -91,7 +91,7 @@ std::tuple<iscsi_pdu_bhs *, iscsi_fail_reason, uint64_t> server::receive_pdu(com
 	bool limited_pdus { opcode == iscsi_pdu_bhs::iscsi_bhs_opcode::o_login_req || opcode == iscsi_pdu_bhs::iscsi_bhs_opcode::o_text_req };
 	if (ses->get_chap_state() != auth_success && limited_pdus == false)
 	{
-		DOLOG(logging::ll_debug, "server::receive_pdu", cc->get_endpoint_name(), "invalid PDU when not in operational mode (opcode: 0x%02x)", opcode);
+		DOLOG(logging::ll_warning, "server::receive_pdu", cc->get_endpoint_name(), "invalid PDU when not in operational mode (opcode: 0x%02x)", opcode);
 		return { nullptr, IFR_MISC, 0 };
 	}
 
@@ -248,7 +248,7 @@ std::tuple<iscsi_pdu_bhs *, iscsi_fail_reason, uint64_t> server::receive_pdu(com
 			else {
 				if (pdu_obj->set_data({ data_temp, data_length }) == false) {
 					ok = false;
-					DOLOG(logging::ll_info, "server::receive_pdu", cc->get_endpoint_name(), "set_data returned error");
+					DOLOG(logging::ll_warning, "server::receive_pdu", cc->get_endpoint_name(), "set_data returned error");
 					pdu_error = IFR_MISC;
 				}
 			}
@@ -426,7 +426,7 @@ iscsi_fail_reason server::push_response(com_client *const cc, session *const ses
 	}
 
 	if (response_set.has_value() == false) {
-		DOLOG(logging::ll_debug, "server::push_response", cc->get_endpoint_name(), "no response from PDU");
+		DOLOG(logging::ll_warning, "server::push_response", cc->get_endpoint_name(), "no response from PDU");
 		return IFR_MISC;
 	}
 
@@ -495,7 +495,7 @@ iscsi_fail_reason server::push_response(com_client *const cc, session *const ses
 
                         if (temp->set(reply_to, { }, residual_state, { }) == false) {
                                 ifr = IFR_MISC;
-                                DOLOG(logging::ll_info, "server::push_response", cc->get_endpoint_name(), "iscsi_pdu_scsi_response::set returned error");
+                                DOLOG(logging::ll_warning, "server::push_response", cc->get_endpoint_name(), "iscsi_pdu_scsi_response::set returned error");
                         }
 
 			auto out = temp->get()[0];
