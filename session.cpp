@@ -21,18 +21,27 @@ session::~session()
 
 uint32_t session::get_datasn(const uint32_t data_sn_itt)
 {
-	return data_sn_itt == this->data_sn_itt ? data_sn : 0;
+	auto itt_datasn_it = itt_datasn.find(data_sn_itt);
+	if (itt_datasn_it == itt_datasn.end()) {
+		DOLOG(logging::ll_info, "session::get_datasn", get_endpoint_name(), "new ITT %08x", data_sn_itt);
+		itt_datasn_it = itt_datasn.insert({ data_sn_itt, 0 }).first;
+	}
+	return itt_datasn_it->second;
 }
 
 uint32_t session::get_inc_datasn(const uint32_t data_sn_itt)
 {
-	if (data_sn_itt == this->data_sn_itt)
-		return data_sn++;
+	auto itt_datasn_it = itt_datasn.find(data_sn_itt);
+	if (itt_datasn_it == itt_datasn.end()) {
+		DOLOG(logging::ll_info, "session::get_inc_datasn", get_endpoint_name(), "new ITT %08x", data_sn_itt);
+		itt_datasn_it = itt_datasn.insert({ data_sn_itt, 0 }).first;
+	}
+	return itt_datasn_it->second++;
+}
 
-	this->data_sn_itt = data_sn_itt;
-	this->data_sn     = 0;
-
-	return data_sn++;
+void session::end_task(const uint32_t itt)
+{
+	itt_datasn.erase(itt);
 }
 
 bool session::init_r2t_session(const r2t_session & rs, const bool fua, iscsi_pdu_scsi_cmd *const pdu, const uint32_t transfer_tag)

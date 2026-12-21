@@ -20,8 +20,7 @@ class session
 private:
 	com_client *const connected_to  { nullptr };  // e.g. for retrieving the local address
 	const std::string target_name;
-	uint32_t          data_sn_itt   { 0       };  // itt == initiator transfer tag
-	uint32_t          data_sn       { 0       };
+	std::map<uint32_t, uint32_t> itt_datasn;  // itt == initiator transfer tag
 	uint32_t          block_size    { 0       };
 
 	struct {
@@ -96,6 +95,7 @@ public:
 
 	uint32_t get_datasn(const uint32_t data_sn_itt);
 	uint32_t get_inc_datasn(const uint32_t itt);
+	void     end_task(const uint32_t itt);
 
 	void     set_block_size(const uint32_t block_size_in) { block_size = block_size_in; }
 	uint32_t get_block_size() const { return block_size; }

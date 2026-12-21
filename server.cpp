@@ -396,6 +396,7 @@ iscsi_fail_reason server::push_response(com_client *const cc, session *const ses
 			DOLOG(logging::ll_debug, "server::push_response", cc->get_endpoint_name(), "end of task");
 
 			ses->remove_r2t_session(transfer_tag);
+			ses->end_task(transfer_tag);  // ITT specific?
 		}
 		else {
 			DOLOG(logging::ll_debug, "server::push_response", cc->get_endpoint_name(), "ask for more (%u bytes left)", session->bytes_left);
