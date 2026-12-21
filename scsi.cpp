@@ -561,8 +561,10 @@ scsi_response scsi::write_verify(io_stats_t *const is, const std::string & ident
 				response.r2t.fua        = fua;
 				if (received_blocks <= transfer_length)
 					response.r2t.bytes_left = (transfer_length - received_blocks) * backend_block_size;
-				else
+				else {
 					response.r2t.bytes_left = 0;
+					DOLOG(logging::ll_warning, "scsi::write_verify", identifier, "transfer_length (%d) < received_blocks (%d)", transfer_length, received_blocks);
+				}
 				response.r2t.bytes_done      = received_blocks * backend_block_size;
 				DOLOG(logging::ll_debug, "scsi::write_verify", identifier, "starting R2T with %u bytes left (LBA: %" PRIu64 ", offset %u)", response.r2t.bytes_left, response.r2t.buffer_lba, response.r2t.bytes_done);
 			}
