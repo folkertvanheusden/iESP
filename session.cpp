@@ -23,7 +23,7 @@ uint32_t session::get_datasn(const uint32_t data_sn_itt)
 {
 	auto itt_datasn_it = itt_datasn.find(data_sn_itt);
 	if (itt_datasn_it == itt_datasn.end()) {
-		DOLOG(logging::ll_info, "session::get_datasn", get_endpoint_name(), "new ITT %08x", data_sn_itt);
+		DOLOG(logging::ll_debug, "session::get_datasn", get_endpoint_name(), "new ITT %08x", data_sn_itt);
 		itt_datasn_it = itt_datasn.insert({ data_sn_itt, 0 }).first;
 	}
 	return itt_datasn_it->second;
@@ -33,7 +33,7 @@ uint32_t session::get_inc_datasn(const uint32_t data_sn_itt)
 {
 	auto itt_datasn_it = itt_datasn.find(data_sn_itt);
 	if (itt_datasn_it == itt_datasn.end()) {
-		DOLOG(logging::ll_info, "session::get_inc_datasn", get_endpoint_name(), "new ITT %08x", data_sn_itt);
+		DOLOG(logging::ll_debug, "session::get_inc_datasn", get_endpoint_name(), "new ITT %08x", data_sn_itt);
 		itt_datasn_it = itt_datasn.insert({ data_sn_itt, 0 }).first;
 	}
 	return itt_datasn_it->second++;
