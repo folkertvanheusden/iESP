@@ -1,3 +1,6 @@
+* PLEASE USE VERSION 2.6: 3.0 HAS SOME ISSUES *
+
+
 what it is
 ----------
 iESP is an iSCSI target that was originally designed for the ESP32, RP2040W and Teensy 4.1 microcontroller. This allows you to boot your VMWare cluster from an SD-card :-)
