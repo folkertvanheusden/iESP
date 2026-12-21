@@ -45,6 +45,9 @@ struct r2t_session {
 	bool     is_write_same;  // receive 1 block, write 1 or more times
 	bool     write_same_is_unmap;
 	bool     fua;
+#if !defined(NDEBUG)
+	uint8_t  scsi_opcode;
+#endif
 };
 
 typedef enum

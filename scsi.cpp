@@ -448,6 +448,9 @@ void get_lba_len(const uint8_t *const CDB, const cdb_size_t s, uint64_t *const l
 scsi_response scsi::write_verify(io_stats_t *const is, const std::string & identifier, const uint64_t lun, const uint8_t *const CDB, const size_t size, std::pair<uint8_t *, size_t> data, const uint8_t opcode)
 {
 	scsi_response response(ir_as_is);
+#if !defined(NDEBUG)
+	response.r2t.scsi_opcode = opcode;
+#endif
 
 	uint64_t    lba             = 0;
 	uint32_t    transfer_length = 0;
@@ -931,6 +934,9 @@ scsi_response scsi::unmap(io_stats_t *const is, const std::string & identifier, 
 scsi_response scsi::write_same(io_stats_t *const is, const std::string & identifier, const uint64_t lun, const uint8_t *const CDB, const size_t size, std::pair<uint8_t *, size_t> data, const uint8_t opcode)
 {
 	scsi_response response(ir_as_is);
+#if !defined(NDEBUG)
+	response.r2t.scsi_opcode = opcode;
+#endif
 
 	DOLOG(logging::ll_debug, "scsi::write_same", identifier, "WRITE SAME 10/16");
 

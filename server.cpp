@@ -313,6 +313,10 @@ iscsi_fail_reason server::push_response(com_client *const cc, session *const ses
 			transfer_tag = pdu_data_out->get_Itasktag();
 			session      = ses->get_r2t_session(transfer_tag);
 		}
+#if !defined(NDEBUG)
+		if (session)
+			DOLOG(logging::ll_debug, "server::push_response", cc->get_endpoint_name(), "R2T for SCSI opcode 0x%02x", session->scsi_opcode);
+#endif
 
 		uint32_t exp_data_sn  = ses->get_inc_datasn(transfer_tag);
 
