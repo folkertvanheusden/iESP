@@ -322,11 +322,7 @@ iscsi_fail_reason server::push_response(com_client *const cc, session *const ses
 
 		DOLOG(logging::ll_debug, "server::push_response", cc->get_endpoint_name(), "DATA-OUT, TT: %08x, F: %d, session: %d, offset: %u, has data: %u, DataSN/Exp: %x/%x", transfer_tag, F, session != nullptr, offset, data.has_value() ? data.value().second : 0, data_sn, exp_data_sn);
 
-		if (exp_data_sn != data_sn) {
-			DOLOG(logging::ll_warning, "server::push_response", cc->get_endpoint_name(), "transfer tag %08x: data sn exp %d, data sn is %d", transfer_tag, exp_data_sn, data_sn);
-			return IFR_PROTOCOL_ERROR;
-		}
-		else if (session == nullptr) {
+		if (session == nullptr) {
 			DOLOG(logging::ll_debug, "server::push_response", cc->get_endpoint_name(), "DATA-OUT PDU references unknown TTT (%08x)", transfer_tag);
 			return IFR_INVALID_FIELD;
 		}
@@ -341,12 +337,6 @@ iscsi_fail_reason server::push_response(com_client *const cc, session *const ses
 
 			if (data.value().second % block_size) {
 				DOLOG(logging::ll_info, "server::push_response", cc->get_endpoint_name(), "data size is not multiple of block size");
-				return IFR_INVALID_FIELD;
-			}
-
-			if (data.value().second > session->bytes_left) {
-				DOLOG(logging::ll_info, "server::push_response", cc->get_endpoint_name(), "data size (%u) > data left (%u)",
-						data.value().second, session->bytes_left);
 				return IFR_INVALID_FIELD;
 			}
 
