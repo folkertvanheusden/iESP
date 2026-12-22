@@ -1,3 +1,8 @@
+- data can be transferred from an initiator to a target in fragments that have an arbitrary (non-aligned) start and end.
+  therefore all data must be either stored in memory completely before writing to disk in aligned blocks.
+- an alternative could be to set DataPDUInOrder=Yes and DataSequenceInOrder=Yes, then only 1 or two blocks at most have to be queued before they can be written to disk
+
+
 * Several advertised Data-Out commands never support the negotiated R2T flow. scsi.cpp:738-772, scsi.cpp:854-925, scsi.cpp:1006-1023
 	COMPARE-AND-WRITE and UNMAP fail immediately when data is absent; WRITE SAME greater than one block can return success
 	without writing anything. Implement R2T state for each Data-Out opcode instead of only ordinary WRITE.
