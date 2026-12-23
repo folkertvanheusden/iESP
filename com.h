@@ -17,8 +17,10 @@ public:
 	virtual std::string get_local_address() const = 0;
 	virtual std::string get_endpoint_name() const = 0;
 
-	virtual bool recv(uint8_t *const to, const size_t n) = 0;
-	virtual bool send(const uint8_t *const from, const size_t n) = 0;
+	enum sock_result_t { OK, FIN, RESET };
+
+	virtual sock_result_t recv(uint8_t *const to,         const size_t n) = 0;
+	virtual sock_result_t send(const uint8_t *const from, const size_t n) = 0;
 };
 
 class com

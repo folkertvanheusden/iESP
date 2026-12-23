@@ -105,7 +105,8 @@ com_client *com_sockets::accept()
 	for(;;) {
 		int rc = poll(fds, 1, 100);
 		if (rc == -1) {
-			DOLOG(logging::ll_error, "com_sockets::accept", get_local_address(), "poll failed with error %s", strerror(errno));
+			if (errno != EINTR)
+				DOLOG(logging::ll_error, "com_sockets::accept", get_local_address(), "poll failed with error %s", strerror(errno));
 			return nullptr;
 		}
 
@@ -138,7 +139,7 @@ com_client_sockets::~com_client_sockets()
 	close(fd);
 }
 
-bool com_client_sockets::send(const uint8_t *const from, const size_t n)
+com_client::sock_result_t com_client_sockets::send(const uint8_t *const from, const size_t n)
 {
 #if defined(__MINGW32__)
 	size_t offset = 0;
@@ -148,28 +149,28 @@ bool com_client_sockets::send(const uint8_t *const from, const size_t n)
 		int n_written = ::send(fd, reinterpret_cast<const char *>(&from[offset]), todo, 0);
 		if (n_written == -1) {
 			DOLOG(logging::ll_error, "com_client_sockets::send", get_endpoint_name(), "send failed with error %s", strerror(errno));
-			break;
+			return RESET;
 		}
 
 		if (n_written == 0) {
 			DOLOG(logging::ll_info, "com_client_sockets::send", get_endpoint_name(), "socket closed");
-			break;
+			return FIN;
 		}
 
 		offset += n_written;
 		todo   -= n_written;
 	}
 
-	return todo == 0;
+	return todo == 0 ? OK : RESET;
 #else
 	auto rc = WRITE(fd, from, n);
 	if (rc == -1)
 		DOLOG(logging::ll_error, "com_client_sockets::send", "-", "write failed with error %s", strerror(errno));
-	return rc == ssize_t(n);
+	return rc == ssize_t(n) ? OK : RESET;
 #endif
 }
 
-bool com_client_sockets::recv(uint8_t *const to, const size_t n)
+com_client::sock_result_t com_client_sockets::recv(uint8_t *const to, const size_t n)
 {
 #if !defined(__MINGW32__)
 	pollfd fds[] { { fd, POLLIN, 0 } };
@@ -184,12 +185,12 @@ bool com_client_sockets::recv(uint8_t *const to, const size_t n)
 		int rc = poll(fds, 1, 100);
 		if (rc == -1) {
 			DOLOG(logging::ll_error, "com_client_sockets::recv", get_endpoint_name(), "poll failed with error %s", strerror(errno));
-			return false;
+			return RESET;
 		}
 
 		if (*stop == true) {
 			DOLOG(logging::ll_info, "com_client_sockets::recv", get_endpoint_name(), "abort due external stop");
-			return false;
+			return FIN;
 		}
 #endif
 
@@ -201,12 +202,12 @@ bool com_client_sockets::recv(uint8_t *const to, const size_t n)
 #endif
 			if (n_read == -1) {
 				DOLOG(logging::ll_error, "com_client_sockets::recv", get_endpoint_name(), "read failed with error %s", strerror(errno));
-				return false;
+				return RESET;
 			}
 
 			if (n_read == 0) {
 				DOLOG(logging::ll_info, "com_client_sockets::recv", get_endpoint_name(), "socket closed");
-				return false;
+				return FIN;
 			}
 
 			offset += n_read;
@@ -214,7 +215,7 @@ bool com_client_sockets::recv(uint8_t *const to, const size_t n)
 		}
 	}
 
-	return todo == 0;
+	return todo == 0 ? OK : RESET;
 }
 
 std::string convert_sockaddr_to_name(const sockaddr *const addr, const socklen_t addr_len)

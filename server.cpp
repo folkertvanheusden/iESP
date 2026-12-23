@@ -54,8 +54,9 @@ server::~server()
 std::tuple<iscsi_pdu_bhs *, iscsi_fail_reason, uint64_t> server::receive_pdu(com_client *const cc, session *const ses, const std::optional<std::pair<std::string, std::string> > with_chap)
 {
 	uint8_t pdu[48] { };
-	if (cc->recv(pdu, sizeof pdu) == false) {
-		DOLOG(logging::ll_info, "server::receive_pdu", cc->get_endpoint_name(), "PDU receive error");
+	if (auto rc = cc->recv(pdu, sizeof pdu); rc != com_client::OK) {
+		if (rc == com_client::RESET)
+			DOLOG(logging::ll_info, "server::receive_pdu", cc->get_endpoint_name(), "PDU receive error");
 		return { nullptr, IFR_CONNECTION, 0 };
 	}
 
@@ -182,10 +183,11 @@ std::tuple<iscsi_pdu_bhs *, iscsi_fail_reason, uint64_t> server::receive_pdu(com
 			DOLOG(logging::ll_debug, "server::receive_pdu", cc->get_endpoint_name(), "read %zu ahs bytes", ahs_len);
 
 			uint8_t *ahs_temp = new uint8_t[ahs_len]();
-			if (cc->recv(ahs_temp, ahs_len) == false) {
+			if (auto rc = cc->recv(ahs_temp, ahs_len); rc != com_client::OK) {
 				ok = false;
 				pdu_error = IFR_CONNECTION;
-				DOLOG(logging::ll_info, "server::receive_pdu", cc->get_endpoint_name(), "AHS receive error");
+				if (rc == com_client::RESET)
+					DOLOG(logging::ll_info, "server::receive_pdu", cc->get_endpoint_name(), "AHS receive error");
 			}
 			else {
 				pdu_obj->set_ahs_segment({ ahs_temp, ahs_len });
@@ -200,10 +202,11 @@ std::tuple<iscsi_pdu_bhs *, iscsi_fail_reason, uint64_t> server::receive_pdu(com
 		if (ses->get_header_digest() && has_digest) {
 			uint32_t remote_header_digest = 0;
 
-			if (cc->recv(reinterpret_cast<uint8_t *>(&remote_header_digest), sizeof remote_header_digest) == false) {
+			if (auto rc = cc->recv(reinterpret_cast<uint8_t *>(&remote_header_digest), sizeof remote_header_digest); rc != com_client::OK) {
 				ok = false;
 				pdu_error = IFR_CONNECTION;
-				DOLOG(logging::ll_info, "server::receive_pdu", cc->get_endpoint_name(), "header digest receive error");
+				if (rc == com_client::RESET)
+					DOLOG(logging::ll_info, "server::receive_pdu", cc->get_endpoint_name(), "header digest receive error");
 			}
 			else {
 				// verify digest
@@ -227,8 +230,10 @@ std::tuple<iscsi_pdu_bhs *, iscsi_fail_reason, uint64_t> server::receive_pdu(com
 			size_t temp_len = data_length;
 			while(temp_len) {
 				size_t to_get = std::min(temp_len, sizeof temp);
-				if (cc->recv(temp, to_get) == false) {
+				if (auto rc = cc->recv(temp, to_get); rc != com_client::OK) {
 					pdu_error = IFR_CONNECTION;
+					if (rc == com_client::RESET)
+						DOLOG(logging::ll_debug, "server::receive_pdu", cc->get_endpoint_name(), "data receive error");
 					break;
 				}
 				temp_len -= to_get;
@@ -240,10 +245,11 @@ std::tuple<iscsi_pdu_bhs *, iscsi_fail_reason, uint64_t> server::receive_pdu(com
 			DOLOG(logging::ll_debug, "server::receive_pdu", cc->get_endpoint_name(), "read %zu data bytes (%zu with padding)", data_length, padded_data_length);
 
 			uint8_t *data_temp = new uint8_t[padded_data_length]();
-			if (cc->recv(data_temp, padded_data_length) == false) {
+			if (auto rc = cc->recv(data_temp, padded_data_length); rc != com_client::OK) {
 				ok = false;
 				pdu_error = IFR_CONNECTION;
-				DOLOG(logging::ll_info, "server::receive_pdu", cc->get_endpoint_name(), "data receive error");
+				if (rc == com_client::RESET)
+					DOLOG(logging::ll_info, "server::receive_pdu", cc->get_endpoint_name(), "data receive error");
 			}
 			else {
 				if (pdu_obj->set_data({ data_temp, data_length }) == false) {
@@ -263,10 +269,11 @@ std::tuple<iscsi_pdu_bhs *, iscsi_fail_reason, uint64_t> server::receive_pdu(com
 			if (ses->get_data_digest() && has_digest) {
 				uint32_t remote_data_digest = 0;
 
-				if (cc->recv(reinterpret_cast<uint8_t *>(&remote_data_digest), sizeof remote_data_digest) == false) {
+				if (auto rc = cc->recv(reinterpret_cast<uint8_t *>(&remote_data_digest), sizeof remote_data_digest); rc != com_client::OK) {
 					ok = false;
 					pdu_error = IFR_CONNECTION;
-					DOLOG(logging::ll_info, "server::receive_pdu", cc->get_endpoint_name(), "data digest receive error");
+					if (rc == com_client::RESET)
+						DOLOG(logging::ll_info, "server::receive_pdu", cc->get_endpoint_name(), "data digest receive error");
 				}
 				else {
 					// verify digest
@@ -435,14 +442,16 @@ iscsi_fail_reason server::push_response(com_client *const cc, session *const ses
 			assert((blobs.n & 3) == 0);
 
 			if (ifr == IFR_OK) {
-				bool ok = cc->send(blobs.data, blobs.n);
-				if (ok) {
+				auto rc = cc->send(blobs.data, blobs.n);
+				if (rc == com_client::OK) {
 					ses->add_bytes_tx(blobs.n);
 					is->iscsiSsnTxDataOctets += blobs.n;
 				}
 				else {
 					ifr = IFR_CONNECTION;
-					DOLOG(logging::ll_info, "server::push_response", cc->get_endpoint_name(), "sending PDU to peer failed (%s)", strerror(errno));
+					if (rc == com_client::RESET)
+						DOLOG(logging::ll_info, "server::push_response", cc->get_endpoint_name(),
+								"sending PDU to peer failed (%s)", strerror(errno));
 				}
 			}
 
@@ -493,10 +502,11 @@ iscsi_fail_reason server::push_response(com_client *const cc, session *const ses
 
 			auto out = temp->get()[0];
 
-			bool rc_tx = cc->send(out.data, out.n);
+			auto rc_tx = cc->send(out.data, out.n);
 			delete [] out.data;
-			if (rc_tx == false) {
-				DOLOG(logging::ll_info, "server::push_response", cc->get_endpoint_name(), "problem sending %zu bytes", out.n);
+			if (rc_tx != com_client::OK) {
+				if (rc_tx == com_client::RESET)
+					DOLOG(logging::ll_info, "server::push_response", cc->get_endpoint_name(), "problem sending %zu bytes", out.n);
 				ifr = IFR_CONNECTION;
 			}
 			else {
@@ -552,10 +562,12 @@ iscsi_fail_reason server::push_response(com_client *const cc, session *const ses
 				memcpy(&data_pointer[n_bytes], &crc32, sizeof crc32);
 			}
 
-			bool rc_tx = cc->send(out.data, out.n);
+			auto rc_tx = cc->send(out.data, out.n);
 			delete [] out.data;
-			if (rc_tx == false) {
-				DOLOG(logging::ll_info, "server::push_response", cc->get_endpoint_name(), "problem sending %u bytes of block %" PRIu64 " to initiator", current_n, current_lba);
+			if (rc_tx != com_client::OK) {
+				if (rc_tx == com_client::RESET)
+					DOLOG(logging::ll_info, "server::push_response", cc->get_endpoint_name(),
+							"problem sending %u bytes of block %" PRIu64 " to initiator", current_n, current_lba);
 				ifr = IFR_CONNECTION;
 				break;
 			}
@@ -592,7 +604,7 @@ void server::handler()
 	while(!stop) {
 		com_client *cc = c->accept();
 		if (cc == nullptr) {
-			DOLOG(logging::ll_error, "server::handler", "-", "accept() failed: %s", strerror(errno));
+			DOLOG(logging::ll_error, "server::handler", "-", "accept() failed");
 			continue;
 		}
 
@@ -707,10 +719,11 @@ void server::handler()
 					}
 
 					if (reject.has_value()) {
-						bool rc = cc->send(reject.value().data, reject.value().n);
+						auto rc = cc->send(reject.value().data, reject.value().n);
 						delete [] reject.value().data;
-						if (rc == false) {
-							DOLOG(logging::ll_error, "server::handler", endpoint, "cannot transmit reject PDU");
+						if (rc != com_client::OK) {
+							if (rc == com_client::RESET)
+								DOLOG(logging::ll_error, "server::handler", endpoint, "cannot transmit reject PDU");
 							ok = false;
 						}
 						else {

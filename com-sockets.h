@@ -14,8 +14,8 @@ public:
 	std::string get_local_address() const override;
 	std::string get_endpoint_name() const override;
 
-	bool recv(uint8_t *const to, const size_t n)         override;
-	bool send(const uint8_t *const from, const size_t n) override;
+	sock_result_t recv(uint8_t *const to,         const size_t n) override;
+	sock_result_t send(const uint8_t *const from, const size_t n) override;
 };
 
 class com_sockets : public com
